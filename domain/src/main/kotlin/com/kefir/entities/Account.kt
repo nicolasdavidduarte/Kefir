@@ -1,5 +1,6 @@
 package com.kefir.entities
 
+import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
@@ -8,14 +9,23 @@ import jakarta.persistence.SequenceGenerator
 
 import jakarta.persistence.Table
 import java.math.BigDecimal
+import java.time.OffsetDateTime
 
 @Entity
-@Table(name = "accounts")
+@Table(name = "account")
 class Account(
     @Id @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "account_id_seq_gen")
     @SequenceGenerator(name = "account_id_seq_gen", sequenceName = "account_id_seq", allocationSize = 1)
-    var id: Long = 0,
-    val customerId: Long,
-    val currencyId: Long,
+    val id: Long = 0,
+    val type: Long,
+    val customer: Long,
+    val currency: Long,
+    val bank: Long,
+    var CBU: String,
     val balance: BigDecimal = BigDecimal.ZERO,
-    val status: String)
+    val status: Int = 0,
+    @Column(name = "created_at", nullable = false, updatable = false)
+    val createdAt: OffsetDateTime = OffsetDateTime.now(),
+    @Column(name = "updated_at", nullable = false, updatable = true)
+    val updatedAt: OffsetDateTime = OffsetDateTime.now()
+    )
