@@ -1,19 +1,18 @@
 package com.kefir.services.loanInstallment
 
 import com.kefir.entities.Loan
-import com.kefir.entities.LoanInstallment
 import com.kefir.enums.AmortizationTypeName
+import com.kefir.web.dtos.InstallmentData
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
-import kotlin.math.pow
 
 @Service
-class FrenchAmortizationCalculator : AmortizationCalculator {
+class FrenchAmortizationCalculator : BaseAmortizationCalculator() {
 
     override fun getType() = AmortizationTypeName.FRENCH
 
-    override fun generateSchedule(loan: Loan): List<LoanInstallment> {
+    override fun generateSchedule(loan: Loan): List<InstallmentData> {
         val monthlyInterestRate =
             loan.monthlyInterestRate.divide(
                 BigDecimal.valueOf(100),
@@ -30,7 +29,7 @@ class FrenchAmortizationCalculator : AmortizationCalculator {
                 loan.numberOfInstallments,
             )
 
-        val schedule = mutableListOf<LoanInstallment>()
+        val schedule = mutableListOf<InstallmentData>()
 
         for (installmentNumber in 1..loan.numberOfInstallments) {
             val interest =
@@ -48,21 +47,15 @@ class FrenchAmortizationCalculator : AmortizationCalculator {
             balance = balance.subtract(principal)
                 .setScale(2, RoundingMode.HALF_UP)
 
-            val installment =
-                LoanInstallment(
-                    loan = loan,
+            schedule.add(
+                InstallmentData(
                     number = installmentNumber,
                     totalAmount = installmentAmount,
                     principalAmount = principal,
                     interestAmount = interest,
-                    remainingBalance = balance.max(BigDecimal.ZERO),
-                    paymentDueDate = loan.openingDate.plusMonths(
-                        installmentNumber.toLong(),
-                    ),
-                    user = loan.user,
-                )
-
-            schedule.add(installment)
+                    remainingBalance = balance,
+                ),
+            )
         }
 
         return schedule
