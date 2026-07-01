@@ -1,7 +1,9 @@
+name: kefir
+
 services:
   db:
     build: postgres-custom
-    container_name: kefir-db
+    container_name: db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -17,9 +19,8 @@ services:
       retries: 5
 
   backend:
-    build:
-      context: ../../
-      dockerfile: devops/docker/Dockerfile
+    container_name: backend
+    image: nduarte93/kefir-backend:latest
     depends_on:
       db:
         condition: service_healthy
@@ -27,10 +28,18 @@ services:
       - "8080:8080"
     env_file:
       - .env
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:8080/actuator/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   frontend:
-    image: kefir-frontend:latest
+    container_name: frontend
+    image: nduarte93/kefir-frontend:latest
+    depends_on:
+      backend:
+        condition: service_healthy
     ports:
       - "80:80"
-    depends_on:
-      - backend
