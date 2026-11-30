@@ -56,7 +56,7 @@ dependencies {
 
     // Database & Infrastructure
     // Upgraded from 42.7.12 to fix SNYK-JAVA-ORGPOSTGRESQL-20571163 (High - Not Failing Securely)
-    runtimeOnly("org.postgresql:postgresql:42.7.14")
+    runtimeOnly("org.postgresql:postgresql:42.7.15")
     implementation("org.springframework.boot:spring-boot-starter-liquibase")
 
     // Monitoring
