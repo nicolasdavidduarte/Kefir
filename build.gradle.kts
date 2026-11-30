@@ -5,7 +5,7 @@ plugins {
 
     id("org.springframework.boot") version "4.2.0" apply false
     id("io.spring.dependency-management") version "1.1.7" apply false
-    id("com.diffplug.spotless") version "8.10.4" apply false
+    id("com.diffplug.spotless") version "8.12.0" apply false
     id("com.github.ben-manes.versions") version "0.54.0" apply false
     //id("org.jetbrains.dokka") version "2.2.0" apply false
 }
