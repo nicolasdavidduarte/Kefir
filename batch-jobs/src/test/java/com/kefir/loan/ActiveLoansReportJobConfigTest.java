@@ -144,7 +144,7 @@ class ActiveLoansReportJobConfigTest {
         LoanReportProcessor processorTarget = AopTestUtils.getTargetObject(processorProxy);
         LocalDate resolved = firstStepHolder.getReportDate();
 
-        assertThat(processorTarget.getReportDate()).isEqualTo(resolved);
+        assertThat(processorTarget.reportDate()).isEqualTo(resolved);
         assertThat(AopTestUtils.<Object>getTargetObject(holderProxy)).isSameAs(firstStepHolder);
 
         writerProxy.open(new ExecutionContext());
@@ -198,7 +198,7 @@ class ActiveLoansReportJobConfigTest {
             context.getBean("loanFileWriter", FlatFileItemWriter.class);
 
         LoanReportProcessor processorTarget = AopTestUtils.getTargetObject(processorProxy);
-        assertThat(processorTarget.getReportDate()).isEqualTo(LocalDate.of(2026, 10, 15));
+        assertThat(processorTarget.reportDate()).isEqualTo(LocalDate.of(2026, 10, 15));
 
         writerProxy.open(new ExecutionContext());
         try {

@@ -9,9 +9,8 @@ import java.time.temporal.ChronoUnit;
 import org.jspecify.annotations.NonNull;
 import org.springframework.batch.infrastructure.item.ItemProcessor;
 
-public class LoanReportProcessor implements ItemProcessor<Loan, LoanReportLine> {
-
-  private final LocalDate reportDate;
+public record LoanReportProcessor(LocalDate reportDate)
+    implements ItemProcessor<Loan, LoanReportLine> {
 
   public LoanReportProcessor(LocalDate reportDate) {
     this.reportDate = reportDate != null ? reportDate : LocalDate.now();
@@ -47,9 +46,5 @@ public class LoanReportProcessor implements ItemProcessor<Loan, LoanReportLine> 
         .dueDate(dueDate)
         .daysPastDue(daysPastDue)
         .build();
-  }
-
-  public LocalDate getReportDate() {
-    return reportDate;
   }
 }
