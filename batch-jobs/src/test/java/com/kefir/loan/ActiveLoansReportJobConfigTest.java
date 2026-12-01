@@ -72,6 +72,16 @@ class ActiveLoansReportJobConfigTest {
   }
 
   @Test
+  @DisplayName("resolveOutputFile treats dotted path with trailing separator as directory")
+  void shouldResolveDottedDirectoryPathWithTrailingSeparator() {
+    File file =
+        ActiveLoansReportJobConfig.resolveOutputFile(
+            "/tmp/reports.v1/", "REPORT_20261127.csv", "./reports");
+    assertThat(file.getPath())
+        .isEqualTo(new File("/tmp/reports.v1/", "REPORT_20261127.csv").getPath());
+  }
+
+  @Test
   @DisplayName("resolveOutputFile falls back to default directory")
   void shouldFallbackToDefaultDirectory() {
     File file =

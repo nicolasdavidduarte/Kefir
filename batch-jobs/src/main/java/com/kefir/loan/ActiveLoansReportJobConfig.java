@@ -172,7 +172,10 @@ public class ActiveLoansReportJobConfig {
       String outputPath, String fileName, String defaultDirectory) {
     if (outputPath != null && !outputPath.isBlank()) {
       File file = new File(outputPath);
-      if (outputPath.endsWith(".csv") || (!file.isDirectory() && file.getName().contains("."))) {
+      boolean hasTrailingSeparator = outputPath.endsWith("/") || outputPath.endsWith("\\");
+      if (!hasTrailingSeparator
+          && (outputPath.endsWith(".csv")
+              || (!file.isDirectory() && file.getName().contains(".")))) {
         return file;
       }
       return new File(file, fileName);
