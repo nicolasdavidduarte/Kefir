@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -83,7 +84,7 @@ public class ActiveLoansReportJobConfig {
 
     String status =
         (statusFilter != null && !statusFilter.isBlank())
-            ? statusFilter.trim().toUpperCase()
+            ? statusFilter.trim().toUpperCase(Locale.ROOT)
             : "ACTIVE";
 
     JpaPagingItemReaderBuilder<Loan> builder =
@@ -118,24 +119,29 @@ public class ActiveLoansReportJobConfig {
 
   @Bean
   @StepScope
-  public ItemProcessor<Loan, LoanReportLine> loanProcessor(
+  public ReportDateHolder resolvedReportDate(
       @Value("#{jobParameters['reportDate']}") String reportDateParam) {
-    LocalDate reportDate = parseReportDate(reportDateParam);
-    return new LoanReportProcessor(reportDate);
+    return new ReportDateHolder(parseReportDate(reportDateParam));
+  }
+
+  @Bean
+  @StepScope
+  public ItemProcessor<Loan, LoanReportLine> loanProcessor(ReportDateHolder resolvedReportDate) {
+    return new LoanReportProcessor(resolvedReportDate.getReportDate());
   }
 
   @Bean
   @StepScope
   public FlatFileItemWriter<LoanReportLine> loanFileWriter(
-      @Value("#{jobParameters['reportDate']}") String reportDateParam,
+      ReportDateHolder resolvedReportDate,
       @Value("#{jobParameters['statusFilter']}") String statusFilter,
       @Value("#{jobParameters['outputPath']}") String outputPath) {
 
-    LocalDate reportDate = parseReportDate(reportDateParam);
+    LocalDate reportDate = resolvedReportDate.getReportDate();
     String dateStr = reportDate.format(DateTimeFormatter.ofPattern("yyyyMMdd"));
     String effectiveStatus =
         (statusFilter != null && !statusFilter.isBlank())
-            ? statusFilter.trim().toUpperCase()
+            ? statusFilter.trim().toUpperCase(Locale.ROOT)
             : "ACTIVE";
 
     String fileName = effectiveStatus + "_LOANS_REPORT_" + dateStr + ".csv";
@@ -183,12 +189,26 @@ public class ActiveLoansReportJobConfig {
       if (trimmed.length() >= 10 && trimmed.charAt(4) == '-' && trimmed.charAt(7) == '-') {
         return LocalDate.parse(trimmed.substring(0, 10), DateTimeFormatter.ISO_LOCAL_DATE);
       } else if (trimmed.length() == 8 && !trimmed.contains("-")) {
-        return LocalDate.parse(trimmed, DateTimeFormatter.ofPattern("yyyyMMdd"));
+        return LocalDate.parse(trimmed, DateTimeFormatter.BASIC_ISO_DATE);
       } else {
         return LocalDate.parse(trimmed);
       }
     } catch (DateTimeParseException e) {
       return LocalDate.now();
+    }
+  }
+
+  public static class ReportDateHolder {
+    private LocalDate reportDate;
+
+    protected ReportDateHolder() {}
+
+    public ReportDateHolder(LocalDate reportDate) {
+      this.reportDate = reportDate;
+    }
+
+    public LocalDate getReportDate() {
+      return reportDate;
     }
   }
 
