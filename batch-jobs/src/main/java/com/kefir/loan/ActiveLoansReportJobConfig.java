@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import lombok.Getter;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.builder.JobBuilder;
@@ -201,6 +202,7 @@ public class ActiveLoansReportJobConfig {
     }
   }
 
+  @Getter
   public static class ReportDateHolder {
     private LocalDate reportDate;
 
@@ -208,10 +210,6 @@ public class ActiveLoansReportJobConfig {
 
     public ReportDateHolder(LocalDate reportDate) {
       this.reportDate = reportDate;
-    }
-
-    public LocalDate getReportDate() {
-      return reportDate;
     }
   }
 
