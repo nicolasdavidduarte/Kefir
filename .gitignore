@@ -65,6 +65,12 @@ devops/docker/dev/secrets/postgres_password.txt
 devops/docker/dev/secrets/jwt.secret
 
 *.md
+!devops/k8s/README.md
+
+**/kefir-secrets.yaml
+**/kefir-postgres-secret.yaml
+**/postgres-secret.yaml
+**/db-credentials.yaml
 
 # Kotlin
 *.salive
