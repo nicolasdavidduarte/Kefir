@@ -55,7 +55,11 @@ public class SecurityConfig {
             auth ->
                 auth.requestMatchers("/", "/api/auth/login")
                     .permitAll()
-                    .requestMatchers("/actuator/health", "/actuator/info")
+                    .requestMatchers(
+                        "/actuator/health",
+                        "/actuator/health/liveness",
+                        "/actuator/health/readiness",
+                        "/actuator/info")
                     .permitAll()
                     .requestMatchers("/actuator/**")
                     .hasRole("ADMIN")
