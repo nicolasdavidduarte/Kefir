@@ -10,7 +10,8 @@ set -euo pipefail
 #   CERT_FILE=./pub-sealed-secrets.pem ./seal-secrets.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-NAMESPACE="${NAMESPACE:-default}"
+CONTEXT_NAMESPACE="$(kubectl config view --minify --output 'jsonpath={..namespace}' 2>/dev/null || true)"
+NAMESPACE="${NAMESPACE:-${CONTEXT_NAMESPACE:-default}}"
 CONTROLLER_NAME="${CONTROLLER_NAME:-sealed-secrets-controller}"
 CONTROLLER_NAMESPACE="${CONTROLLER_NAMESPACE:-kube-system}"
 CERT_FILE="${CERT_FILE:-}"
@@ -39,17 +40,26 @@ else
   )
 fi
 
+# Ensure temporary files are removed on exit, including failures.
+tmp_file=""
+trap 'if [[ -n "${tmp_file:-}" ]]; then rm -f -- "$tmp_file"; fi' EXIT
+
 seal_secret() {
   local secret_name="$1"
   local literal_key="$2"
   local literal_val="$3"
   local out_file="${SCRIPT_DIR}/${secret_name}-sealed.yaml"
 
+  tmp_file="$(mktemp "${out_file}.XXXXXX")"
+
   kubectl create secret generic "$secret_name" \
     --namespace "$NAMESPACE" \
     --from-literal="${literal_key}=${literal_val}" \
     --dry-run=client -o yaml \
-    | kubeseal "${kubeseal_args[@]}" > "$out_file"
+    | kubeseal "${kubeseal_args[@]}" > "$tmp_file"
+
+  mv -- "$tmp_file" "$out_file"
+  tmp_file=""
 
   echo "Wrote ${out_file}"
 }

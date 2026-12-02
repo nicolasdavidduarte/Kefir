@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: nduarte93/kefir-backend:corspatch
+          image: nduarte93/kefir-backend:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
@@ -62,6 +62,12 @@ spec:
                 configMapKeyRef:
                   name: kefir-config
                   key: OTLP_ENDPOINT
+
+            - name: APP_CORS_ALLOWED_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: kefir-config
+                  key: APP_CORS_ALLOWED_ORIGINS
           startupProbe:
             httpGet:
               path: /actuator/health
