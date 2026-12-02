@@ -6,8 +6,8 @@ infrastructure, batch processing, and modern development practices.
 
 # Technology Stack
 * Java 21
-* Kotlin 2.3
-* Spring Boot 3.5
+* Kotlin 2.4
+* Spring Boot 4.2
 * PostgreSQL 
 * Gradle 
 * Docker
@@ -67,7 +67,7 @@ Developers can run local scans before pushing:
 
 ## Requirements
 * Java 21
-* Kotlin 2.3
+* Kotlin 2.4
 * PostgreSQL 
 * Gradle 
 * Docker (optional)
@@ -86,9 +86,9 @@ export JWT_SECRET=$(openssl rand -base64 32)
 
 1. Copy the example secrets:
 ```bash
-cp devops/docker/secrets/postgres_password.txt.example devops/docker/secrets/postgres_password.txt
-cp devops/docker/secrets/spring.datasource.password.example devops/docker/secrets/spring.datasource.password
-cp devops/docker/secrets/jwt.secret.example devops/docker/secrets/jwt.secret
+cp devops/docker/dev/secrets/postgres_password.txt.example devops/docker/secrets/postgres_password.txt
+cp devops/docker/dev/secrets/spring.datasource.password.example devops/docker/secrets/spring.datasource.password
+cp devops/docker/dev/secrets/jwt.secret.example devops/docker/secrets/jwt.secret
 ```
 
 2. Generate a secure PostgreSQL password:
@@ -122,6 +122,9 @@ docker compose up -d
 * Metrics and observability
 
 
+### Running on Kubernetes
+For local Kubernetes deployment with Minikube see [devops/k8s/README.md](devops/k8s/README.md).
+
 ## Architecture
 Kefir follows a layered architecture built with Spring Boot.
 
@@ -143,13 +146,9 @@ PostgreSQL
 
 
 ## API Documentation
+Kefir provides interactive API documentation through Swagger UI. After starting the application, open:
 
-Kefir provides interactive API documentation through Swagger UI.
-
-After starting the application, open:
-
-http://localhost:8080/swagger-ui/index.html
-
+http://localhost:8080/swagger-ui/index.html (Only available for dev/local deployment)
 
 ### Authentication
 Most endpoints require JWT authentication.

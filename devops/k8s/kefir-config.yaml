@@ -7,3 +7,4 @@ data:
   SPRING_DATASOURCE_USERNAME: postgres
   SPRING_PROFILES_ACTIVE: prod
   OTLP_ENDPOINT: http://tempo.monitoring.svc.cluster.local:4318/v1/traces
+  APP_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://localhost:5173
