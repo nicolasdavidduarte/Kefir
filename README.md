@@ -82,7 +82,7 @@ Before running the application, configure the following environment variable:
 export JWT_SECRET=$(openssl rand -base64 32)
 ```
 
-### Running with Docker:
+### Running a local environment with Docker:
 
 1. Copy the example secrets:
 ```bash
