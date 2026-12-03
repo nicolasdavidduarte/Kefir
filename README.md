@@ -82,32 +82,33 @@ Before running the application, configure the following environment variable:
 export JWT_SECRET=$(openssl rand -base64 32)
 ```
 
-### Running with Docker:
+### Running a local environment with Docker:
 
 1. Copy the example secrets:
 ```bash
-cp devops/docker/dev/secrets/postgres_password.txt.example devops/docker/secrets/postgres_password.txt
-cp devops/docker/dev/secrets/spring.datasource.password.example devops/docker/secrets/spring.datasource.password
-cp devops/docker/dev/secrets/jwt.secret.example devops/docker/secrets/jwt.secret
+cp devops/docker/dev/secrets/postgres_password.example devops/docker/dev/secrets/postgres_password
+cp devops/docker/dev/secrets/spring.datasource.password.example devops/docker/dev/secrets/spring.datasource.password
+cp devops/docker/dev/secrets/jwt.secret.example devops/docker/dev/secrets/jwt.secret
 ```
 
 2. Generate a secure PostgreSQL password:
 ```bash
-openssl rand -base64 32 > devops/docker/secrets/postgres_password.txt
+openssl rand -base64 32 > devops/docker/dev/secrets/postgres_password
 ```
 3. Copy it so Spring Boot uses the same password:
 
 ```bash
-cp devops/docker/secrets/postgres_password.txt devops/docker/secrets/spring.datasource.password
+cp devops/docker/dev/secrets/postgres_password devops/docker/dev/secrets/spring.datasource.password
 ```
 
 4. Generate a value for JWT_SECRET:
 ```bash
-openssl rand -base64 32 > devops/docker/secrets/jwt.secret
+openssl rand -base64 32 > devops/docker/dev/secrets/jwt.secret
 ```
 
 * Start the environment:
 ```bash
+cd devops/docker/dev
 docker compose up -d
 ```
 
