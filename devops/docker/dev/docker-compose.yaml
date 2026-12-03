@@ -70,7 +70,7 @@ networks:
 
 secrets:
   postgres_password:
-    file: secrets/postgres_password.txt
+    file: secrets/postgres_password
 
   spring.datasource.password:
     file: secrets/spring.datasource.password
