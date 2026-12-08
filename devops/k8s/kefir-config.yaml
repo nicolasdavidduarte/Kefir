@@ -7,4 +7,5 @@ data:
   SPRING_DATASOURCE_USERNAME: postgres
   SPRING_PROFILES_ACTIVE: prod
   OTLP_ENDPOINT: http://tempo.monitoring.svc.cluster.local:4318/v1/traces
-  APP_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://localhost:5173
+  APP_CORS_ALLOWED_ORIGINS: http://localhost:8081,http://localhost:5173,https://kefir.dedyn.io
+  APP_OAUTH2_REDIRECT_URI: https://kefir.dedyn.io/oauth2/callback
