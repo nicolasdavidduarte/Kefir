@@ -37,10 +37,25 @@ public class AuthService {
 
     if (!user.isEnabled()) throw new ApiException(ErrorCode.USER_NOT_VALID);
 
+    return getAuthResponse(user);
+  }
+
+  public AuthResponse loginAsDemo() {
+    final User user =
+        userRepository
+            .findByUsername("demo")
+            .orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+
+    if (!user.isEnabled()) throw new ApiException(ErrorCode.USER_NOT_VALID);
+
+    return getAuthResponse(user);
+  }
+
+  private AuthResponse getAuthResponse(User user) {
     final List<String> roles =
         user.getRoles().stream().map(role -> "ROLE_" + role.getName()).toList();
 
-    final String accessToken = jwtService.generateToken(user.getId(), username, roles);
+    final String accessToken = jwtService.generateToken(user.getId(), user.getUsername(), roles);
 
     return new AuthResponse(accessToken, OffsetDateTime.now());
   }
