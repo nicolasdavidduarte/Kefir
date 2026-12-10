@@ -1,0 +1,56 @@
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+           http://www.liquibase.org/xml/ns/dbchangelog
+           https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="022" author="ndd">
+
+        <createTable tableName="accounting_account">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="account_code" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="normal_balance" type="VARCHAR(10)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="parent_account_id" type="BIGINT"/>
+            <column name="posting_allowed" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMPTZ" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="SMALLINT">
+                <constraints nullable="false" foreignKeyName="fk_accounting_account_user_creation"
+                             references="core_user(id)"/>
+            </column>
+        </createTable>
+
+        <addForeignKeyConstraint
+                baseTableName="accounting_account"
+                baseColumnNames="parent_account_id"
+                referencedTableName="accounting_account"
+                referencedColumnNames="id"
+                constraintName="fk_accounting_account_parent"/>
+
+        <addUniqueConstraint
+                tableName="accounting_account"
+                columnNames="account_code"
+                constraintName="uk_accounting_account_code"/>
+
+    </changeSet>
+
+</databaseChangeLog>

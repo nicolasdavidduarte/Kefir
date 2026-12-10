@@ -1,0 +1,56 @@
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+           http://www.liquibase.org/xml/ns/dbchangelog
+           https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="023" author="ndd">
+
+        <createTable tableName="journal_entry">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="entry_type" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_name" type="VARCHAR(120)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_document_type" type="VARCHAR(15)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="customer_document_number" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="entity_type" type="VARCHAR(30)"/>
+            <column name="entity_id" type="BIGINT"/>
+            <column name="status" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="reversal_of_entry_id" type="BIGINT">
+                <constraints foreignKeyName="fk_journal_entry_journal_entry"
+                             references="journal_entry(id)"/>
+            </column>
+            <column name="comments" type="VARCHAR(255)"/>
+            <column name="operation_date" type="TIMESTAMPTZ">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMPTZ" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_by" type="SMALLINT">
+                <constraints nullable="false" foreignKeyName="fk_journal_entry_created_by"
+                             references="core_user(id)"/>
+            </column>
+            <column name="posted_at" type="TIMESTAMPTZ"/>
+        </createTable>
+
+        <addUniqueConstraint
+                tableName="journal_entry"
+                columnNames="reversal_of_entry_id"
+                constraintName="uk_journal_entry_reversal"/>
+
+    </changeSet>
+
+</databaseChangeLog>
