@@ -27,5 +27,8 @@
     <include file="/db/changelog/changesets/019-create-operation-log-table.xml"/>
     <include file="/db/changelog/changesets/020-spring-batch-tables.xml"/>
     <include file="/db/changelog/changesets/021-insert-baseline-data.xml"/>
+    <include file="/db/changelog/changesets/022-create-accounting-account-table.xml"/>
+    <include file="/db/changelog/changesets/023-create-journal-entry-table.xml"/>
+    <include file="/db/changelog/changesets/024-create-journal-entry-line-table.xml"/>
 
 </databaseChangeLog>

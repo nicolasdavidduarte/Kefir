@@ -1,0 +1,54 @@
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+           http://www.liquibase.org/xml/ns/dbchangelog
+           https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="024" author="ndd">
+
+        <createTable tableName="journal_entry_line">
+            <column name="id" type="BIGINT" autoIncrement="true">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="journal_entry_id" type="BIGINT">
+                <constraints nullable="false" foreignKeyName="fk_journal_entry_line_journal_entry"
+                             references="journal_entry(id)"/>
+            </column>
+            <column name="line_number" type="SMALLINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="account_number" type="VARCHAR(13)"/>
+            <column name="bank_id" type="SMALLINT"/>
+            <column name="bank" type="VARCHAR(50)"/>
+            <column name="bank_branch_number" type="SMALLINT"/>
+            <column name="currency_iso_code" type="VARCHAR(3)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="accounting_account_id" type="BIGINT">
+                <constraints nullable="false"
+                             foreignKeyName="fk_journal_entry_line_accounting_account"
+                             references="accounting_account(id)"/>
+            </column>
+            <column name="accounting_account_code" type="VARCHAR(20)">
+                <constraints nullable="false"/>
+            </column>
+
+            <column name="accounting_account_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="debit_amount" type="NUMERIC(19,4)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="credit_amount" type="NUMERIC(19,4)">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+
+        <addUniqueConstraint tableName="journal_entry_line"
+                             columnNames="journal_entry_id, line_number"
+                             constraintName="uk_journal_entry_line_number"/>
+
+    </changeSet>
+
+</databaseChangeLog>
