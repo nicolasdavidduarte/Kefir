@@ -1,8 +1,9 @@
 package com.kefir.services.loan;
 
 import com.kefir.entities.*;
-import com.kefir.enums.EntityName;
-import com.kefir.enums.LogOperation;
+import com.kefir.events.LoanApprovedEvent;
+import com.kefir.events.LoanChargedOffEvent;
+import com.kefir.events.LoanCreatedEvent;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
 import com.kefir.infrastructure.security.AuthService;
@@ -14,15 +15,14 @@ import com.kefir.services.amortizationtype.AmortizationTypeService;
 import com.kefir.services.currency.CurrencyService;
 import com.kefir.services.loanInstallment.LoanInstallmentService;
 import com.kefir.services.loantype.LoanTypeService;
-import com.kefir.services.operationlog.OperationLogService;
 import com.kefir.services.user.UserService;
 import com.kefir.web.dtos.loan.LoanChargeOffRequest;
 import com.kefir.web.dtos.loan.LoanRequest;
 import com.kefir.web.dtos.loan.LoanResponse;
-import com.kefir.web.dtos.operationLog.OperationLogCommand;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,7 +41,7 @@ public class LoanCommandService {
   private final LoanTypeService loanTypeService;
   private final CurrencyService currencyService;
   private final AmortizationTypeService amortizationTypeService;
-  private final OperationLogService operationLogService;
+  private final ApplicationEventPublisher applicationEventPublisher;
 
   public LoanCommandService(
       LoanRepository loanRepository,
@@ -55,7 +55,7 @@ public class LoanCommandService {
       CurrencyService currencyService,
       UserService userService,
       AmortizationTypeService amortizationTypeService,
-      OperationLogService operationLogService) {
+      ApplicationEventPublisher applicationEventPublisher) {
     this.loanRepository = loanRepository;
     this.accountRepository = accountRepository;
     this.registry = registry;
@@ -67,7 +67,7 @@ public class LoanCommandService {
     this.userService = userService;
     this.amortizationTypeService = amortizationTypeService;
     this.accountCommandService = accountCommandService;
-    this.operationLogService = operationLogService;
+    this.applicationEventPublisher = applicationEventPublisher;
   }
 
   @Transactional
@@ -117,11 +117,12 @@ public class LoanCommandService {
 
       loan.initializeFinancialAmounts(loanInstallments);
 
-      operationLogService.log(
-          new OperationLogCommand(
-              LogOperation.CREATION,
-              EntityName.LOAN,
+      applicationEventPublisher.publishEvent(
+          new LoanCreatedEvent(
               loan.getId(),
+              customer.getId(),
+              loan.getPrincipalAmount(),
+              loan.getNumberOfInstallments(),
               "Loan successfully created",
               user));
 
@@ -149,13 +150,8 @@ public class LoanCommandService {
 
     loanInstallmentService.updateInstallmentsForChargeOff(id, user);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.CHARGE_OFF,
-            EntityName.LOAN,
-            loan.getId(),
-            chargeOffRequest.reason(),
-            user));
+    applicationEventPublisher.publishEvent(
+        new LoanChargedOffEvent(loan.getId(), chargeOffRequest.reason(), user));
 
     return LoanResponse.fromEntity(loan);
   }
@@ -176,13 +172,8 @@ public class LoanCommandService {
 
     account.addBalance(loan.getPrincipalAmount(), user);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.APPROVAL,
-            EntityName.LOAN,
-            loan.getId(),
-            "Loan successfully approved",
-            user));
+    applicationEventPublisher.publishEvent(
+        new LoanApprovedEvent(loan.getId(), "Loan successfully approved", user));
 
     return LoanResponse.fromEntity(loan);
   }
