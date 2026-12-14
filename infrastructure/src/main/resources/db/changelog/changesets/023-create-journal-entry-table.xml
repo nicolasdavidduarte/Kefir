@@ -5,7 +5,7 @@
            http://www.liquibase.org/xml/ns/dbchangelog
            https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <changeSet id="023" author="ndd">
+    <changeSet id="023a" author="ndd">
 
         <createTable tableName="journal_entry">
             <column name="id" type="BIGINT" autoIncrement="true">
@@ -51,6 +51,14 @@
                 columnNames="reversal_of_entry_id"
                 constraintName="uk_journal_entry_reversal"/>
 
+    </changeSet>
+
+    <changeSet id="023b" author="ndd">
+        <sql>
+            ALTER TABLE journal_entry
+            ADD CONSTRAINT chk_journal_entry_not_self_reversal
+            CHECK (reversal_of_entry_id IS NULL OR reversal_of_entry_id <> id);
+        </sql>
     </changeSet>
 
 </databaseChangeLog>
