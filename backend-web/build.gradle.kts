@@ -7,6 +7,8 @@ plugins {
     id("io.spring.dependency-management")
     id("com.diffplug.spotless")
     id("io.github.ben-manes.versions")
+    kotlin("kapt")
+    kotlin("plugin.lombok")
 }
 
 java {
@@ -88,7 +90,7 @@ dependencies {
     testImplementation("org.springframework.security:spring-security-test")
     testImplementation("io.mockk:mockk:1.14.13")
 
-    annotationProcessor("org.springframework.boot:spring-boot-configuration-processor")
+    kapt("org.springframework.boot:spring-boot-configuration-processor")
 
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     testImplementation(kotlin("test"))
@@ -118,4 +120,7 @@ tasks.named<com.github.benmanes.gradle.versions.updates.DependencyUpdatesTask>("
         val unstableKeywords = listOf("alpha", "beta", "rc", "cr", "m", "preview", "b", "ea")
         unstableKeywords.any { candidate.version.lowercase().contains(it) }
     }
+}
+kapt {
+    keepJavacAnnotationProcessors = true
 }
