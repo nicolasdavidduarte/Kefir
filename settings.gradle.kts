@@ -1,6 +1,8 @@
 pluginManagement {
     plugins {
         kotlin("plugin.jpa") version "2.5.0"
+        kotlin("kapt") version "2.5.0"
+        kotlin("plugin.lombok") version "2.5.0"
     }
 }
 plugins {
