@@ -142,7 +142,10 @@ class LoanControllerIT extends IntegrationTestBase {
             .findByEntityAndEntityIdAndOperation(
                 EntityName.LOAN.name(), loan.getId(), LogOperation.CREATION.name())
             .orElseThrow();
-    assertThat(operationLog.getComments()).isEqualTo("Loan successfully created");
+    assertThat(operationLog.getComments())
+        .isEqualTo(
+            "Loan successfully created - CustomerId: 1 - Principal amount: 100.00 - Number of"
+                + " installments: 4");
   }
 
   @Test
