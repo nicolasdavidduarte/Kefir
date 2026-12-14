@@ -1,6 +1,7 @@
 package com.kefir.integration
 
 import com.jayway.jsonpath.JsonPath
+import com.kefir.config.security.AuthenticatedUser
 import com.kefir.entities.Account
 import com.kefir.entities.Customer
 import com.kefir.enums.AccountStatus
@@ -14,7 +15,6 @@ import com.kefir.enums.LogOperation
 import com.kefir.enums.PersonType
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
-import com.kefir.infrastructure.security.AuthenticatedUser
 import com.kefir.persistence.repositories.AccountRepository
 import com.kefir.persistence.repositories.AccountTypeRepository
 import com.kefir.persistence.repositories.BankBranchRepository

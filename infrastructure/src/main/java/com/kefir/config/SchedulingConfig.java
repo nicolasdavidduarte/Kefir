@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.config;
+package com.kefir.config;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;

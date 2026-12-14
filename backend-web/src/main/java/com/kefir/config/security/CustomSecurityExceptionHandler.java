@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

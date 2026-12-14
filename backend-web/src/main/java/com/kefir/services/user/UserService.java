@@ -1,10 +1,10 @@
 package com.kefir.services.user;
 
+import com.kefir.config.security.AuthService;
 import com.kefir.entities.Role;
 import com.kefir.entities.User;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
-import com.kefir.infrastructure.security.AuthService;
 import com.kefir.persistence.repositories.UserRepository;
 import com.kefir.services.role.RoleService;
 import com.kefir.web.dtos.common.EntityStatusUpdate;

@@ -1,5 +1,6 @@
 package com.kefir.services.account
 
+import com.kefir.config.security.AuthService
 import com.kefir.entities.Account
 import com.kefir.entities.User
 import com.kefir.enums.CustomerStatus
@@ -7,7 +8,6 @@ import com.kefir.enums.EntityName
 import com.kefir.enums.LogOperation
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
-import com.kefir.infrastructure.security.AuthService
 import com.kefir.persistence.repositories.AccountRepository
 import com.kefir.persistence.repositories.CustomerRepository
 import com.kefir.persistence.repositories.LoanRepository

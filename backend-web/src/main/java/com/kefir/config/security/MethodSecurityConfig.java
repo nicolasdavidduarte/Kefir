@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security;
 
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;

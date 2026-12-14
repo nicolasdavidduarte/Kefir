@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.config.metrics;
+package com.kefir.config.metrics;
 
 import io.micrometer.core.aop.CountedAspect;
 import io.micrometer.core.aop.TimedAspect;
@@ -7,10 +7,12 @@ import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.config.MeterFilter;
 import java.time.Duration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+@ConditionalOnBean(MeterRegistry.class)
 public class MetricsConfig {
   @Bean
   public TimedAspect timedAspect(MeterRegistry registry) {

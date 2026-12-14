@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.config.metrics;
+package com.kefir.config.metrics;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import lombok.Getter;

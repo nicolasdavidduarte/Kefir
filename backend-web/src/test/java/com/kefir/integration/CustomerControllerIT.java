@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.kefir.config.security.AuthenticatedUser;
 import com.kefir.entities.*;
 import com.kefir.enums.AccountStatus;
 import com.kefir.enums.AmortizationTypeName;
@@ -18,7 +19,6 @@ import com.kefir.enums.LoanTypeName;
 import com.kefir.enums.LogOperation;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
-import com.kefir.infrastructure.security.AuthenticatedUser;
 import com.kefir.persistence.repositories.*;
 import com.kefir.services.account.AccountNumberGenerator;
 import com.kefir.services.account.CBUGenerator;
