@@ -176,7 +176,7 @@ class AccountControllerIT : IntegrationTestBase() {
         assertThat(account).isNotNull
 
         val operationLog = operationLogRepository.findByEntityAndEntityIdAndOperation(EntityName.ACCOUNT.name, account.id, LogOperation.CREATION.name).orElseThrow()
-        assertThat(operationLog.comments).isEqualTo("Account with id: ${account.id} created")
+        assertThat(operationLog.comments).isEqualTo("Account successfully created with id: 1 - CustomerId: 1 - Account Number: 1007544357613 - Initial Balance: 0 ")
     }
 
     @Test

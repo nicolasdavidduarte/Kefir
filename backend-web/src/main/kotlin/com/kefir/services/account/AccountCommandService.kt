@@ -4,8 +4,10 @@ import com.kefir.config.security.AuthService
 import com.kefir.entities.Account
 import com.kefir.entities.User
 import com.kefir.enums.CustomerStatus
-import com.kefir.enums.EntityName
-import com.kefir.enums.LogOperation
+import com.kefir.events.account.AccountClosedEvent
+import com.kefir.events.account.AccountCreatedEvent
+import com.kefir.events.account.AccountOpenedEvent
+import com.kefir.events.account.AccountSuspendedEvent
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
 import com.kefir.persistence.repositories.AccountRepository
@@ -14,12 +16,11 @@ import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.accounttype.AccountTypeService
 import com.kefir.services.bankbranch.BankBranchService
 import com.kefir.services.currency.CurrencyService
-import com.kefir.services.operationlog.OperationLogService
 import com.kefir.services.user.UserService
 import com.kefir.web.dtos.account.AccountRequest
 import com.kefir.web.dtos.account.AccountResponse
 import com.kefir.web.dtos.account.toResponse
-import com.kefir.web.dtos.operationLog.OperationLogCommand
+import org.springframework.context.ApplicationEventPublisher
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -27,13 +28,13 @@ import org.springframework.transaction.annotation.Transactional
 class AccountCommandService(
     private val accountRepository: AccountRepository,
     private val loanRepository: LoanRepository,
-    private val operationLogService: OperationLogService,
     private val authService: AuthService,
     private val userService: UserService,
     private val customerRepository: CustomerRepository,
     private val currencyService: CurrencyService,
     private val accountTypeService: AccountTypeService,
     private val bankBranchService: BankBranchService,
+    private val applicationEventPublisher: ApplicationEventPublisher,
 ) {
 
     @Transactional
@@ -54,13 +55,15 @@ class AccountCommandService(
 
         accountRepository.save(account)
 
-        operationLogService.log(
-            OperationLogCommand(
-                operation = LogOperation.CREATION,
-                entity = EntityName.ACCOUNT,
-                entityId = account.id,
-                comments = "Account with id: ${account.id} created",
-                user = user,
+        applicationEventPublisher.publishEvent(
+            AccountCreatedEvent(
+                id = account.id,
+                type = accountType.name,
+                customerId = customer.id,
+                accountNumber = accountNumber,
+                initialBalance = account.balance,
+                "",
+                user,
             ),
         )
 
@@ -79,15 +82,7 @@ class AccountCommandService(
 
         account.open(user)
 
-        operationLogService.log(
-            OperationLogCommand(
-                operation = LogOperation.OPENING,
-                entity = EntityName.ACCOUNT,
-                entityId = account.id,
-                comments = "Account with id: ${account.id} opened",
-                user = user,
-            ),
-        )
+        applicationEventPublisher.publishEvent(AccountOpenedEvent(account.id, "Account with id: ${account.id} opened", user))
 
         return account.toResponse()
     }
@@ -100,15 +95,7 @@ class AccountCommandService(
 
         account.suspend(user)
 
-        operationLogService.log(
-            OperationLogCommand(
-                LogOperation.SUSPENSION,
-                EntityName.ACCOUNT,
-                id,
-                reason,
-                user,
-            ),
-        )
+        applicationEventPublisher.publishEvent(AccountSuspendedEvent(account.id, reason, user))
 
         return account.toResponse()
     }
@@ -123,11 +110,9 @@ class AccountCommandService(
 
         account.close(user, loans)
 
-        operationLogService.log(
-            OperationLogCommand(
-                LogOperation.CLOSING,
-                EntityName.ACCOUNT,
-                id,
+        applicationEventPublisher.publishEvent(
+            AccountClosedEvent(
+                account.id,
                 "Account with id: ${account.id} closed",
                 user,
             ),

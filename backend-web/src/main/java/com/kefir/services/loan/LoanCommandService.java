@@ -2,9 +2,9 @@ package com.kefir.services.loan;
 
 import com.kefir.config.security.AuthService;
 import com.kefir.entities.*;
-import com.kefir.events.LoanApprovedEvent;
-import com.kefir.events.LoanChargedOffEvent;
-import com.kefir.events.LoanCreatedEvent;
+import com.kefir.events.loan.LoanApprovedEvent;
+import com.kefir.events.loan.LoanChargedOffEvent;
+import com.kefir.events.loan.LoanCreatedEvent;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
 import com.kefir.persistence.repositories.AccountRepository;
