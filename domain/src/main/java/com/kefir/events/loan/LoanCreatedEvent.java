@@ -1,4 +1,4 @@
-package com.kefir.events;
+package com.kefir.events.loan;
 
 import com.kefir.entities.User;
 import java.math.BigDecimal;
