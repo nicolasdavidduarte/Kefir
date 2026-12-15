@@ -16,7 +16,6 @@ import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.accounttype.AccountTypeService
 import com.kefir.services.bankbranch.BankBranchService
 import com.kefir.services.currency.CurrencyService
-import com.kefir.services.operationlog.OperationLogService
 import com.kefir.services.user.UserService
 import com.kefir.web.dtos.account.AccountRequest
 import com.kefir.web.dtos.account.AccountResponse
