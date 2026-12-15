@@ -42,5 +42,5 @@ class OperationLogAccountEventListener(private val operationLogService: Operatio
         )
     }
 
-    private fun formatAccountCreatedComment(event: AccountCreatedEvent): String = "Account successfully created with id: ${event.accountNumber} - CustomerId: ${event.customerId} - Account Number: ${event.accountNumber} - Initial Balance: ${event.initialBalance} ${event.comments}"
+    private fun formatAccountCreatedComment(event: AccountCreatedEvent): String = "Account successfully created with id: ${event.id} - CustomerId: ${event.customerId} - Account Number: ${event.accountNumber} - Initial Balance: ${event.initialBalance} ${event.comments}"
 }
