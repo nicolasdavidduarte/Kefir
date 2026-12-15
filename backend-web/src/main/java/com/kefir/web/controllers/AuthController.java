@@ -1,6 +1,6 @@
 package com.kefir.web.controllers;
 
-import com.kefir.infrastructure.security.AuthService;
+import com.kefir.config.security.AuthService;
 import com.kefir.web.dtos.auth.AuthResponse;
 import com.kefir.web.dtos.auth.LoginRequest;
 import io.swagger.v3.oas.annotations.Operation;

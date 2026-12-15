@@ -1,5 +1,6 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security.OAuth2;
 
+import com.kefir.config.security.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;

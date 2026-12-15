@@ -1,11 +1,11 @@
 package com.kefir.services.bank
 
+import com.kefir.config.security.AuthService
 import com.kefir.entities.Bank
 import com.kefir.entities.disable
 import com.kefir.entities.enable
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
-import com.kefir.infrastructure.security.AuthService
 import com.kefir.persistence.repositories.BankRepository
 import com.kefir.services.user.UserService
 import com.kefir.web.dtos.bank.BankRequest

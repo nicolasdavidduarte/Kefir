@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.config.metrics;
+package com.kefir.config.metrics;
 
 import com.kefir.enums.LoanStatus;
 import com.kefir.persistence.repositories.LoanRepository;

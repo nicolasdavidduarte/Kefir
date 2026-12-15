@@ -1,5 +1,6 @@
 package com.kefir.services.loanInstallment
 
+import com.kefir.config.security.AuthService
 import com.kefir.entities.Loan
 import com.kefir.entities.LoanInstallment
 import com.kefir.entities.User
@@ -9,7 +10,6 @@ import com.kefir.enums.LoanStatus
 import com.kefir.enums.PaymentMethodName
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
-import com.kefir.infrastructure.security.AuthService
 import com.kefir.persistence.repositories.LoanInstallmentRepository
 import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.account.AccountCommandService

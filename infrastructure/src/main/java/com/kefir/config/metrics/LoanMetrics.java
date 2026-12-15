@@ -1,11 +1,9 @@
-package com.kefir.infrastructure.config.metrics;
+package com.kefir.config.metrics;
 
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.springframework.stereotype.Component;
 
-@Component
 public class LoanMetrics {
 
   public LoanMetrics(

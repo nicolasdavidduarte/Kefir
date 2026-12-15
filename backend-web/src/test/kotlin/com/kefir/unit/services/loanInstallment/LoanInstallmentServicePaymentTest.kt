@@ -1,5 +1,6 @@
 package com.kefir.unit.services.loanInstallment
 
+import com.kefir.config.security.AuthService
 import com.kefir.entities.Account
 import com.kefir.entities.AmortizationType
 import com.kefir.entities.Loan
@@ -11,7 +12,6 @@ import com.kefir.enums.AmortizationTypeName
 import com.kefir.enums.LoanInstallmentStatus
 import com.kefir.enums.LoanStatus
 import com.kefir.enums.PaymentMethodName
-import com.kefir.infrastructure.security.AuthService
 import com.kefir.persistence.repositories.LoanInstallmentRepository
 import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.account.AccountCommandService

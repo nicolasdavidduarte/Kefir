@@ -1,5 +1,6 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security;
 
+import com.kefir.config.security.OAuth2.OAuth2AuthenticationSuccessHandler;
 import com.kefir.web.filters.IdempotencyFilter;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
