@@ -1,1 +1,2 @@
 com.kefir.config.metrics.LoanMetricsAutoConfiguration
+com.kefir.config.metrics.MetricsConfig
