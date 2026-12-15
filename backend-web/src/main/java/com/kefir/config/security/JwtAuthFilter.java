@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;

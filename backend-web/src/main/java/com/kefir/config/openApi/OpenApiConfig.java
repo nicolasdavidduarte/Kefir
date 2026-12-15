@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.config.openApi;
+package com.kefir.config.openApi;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

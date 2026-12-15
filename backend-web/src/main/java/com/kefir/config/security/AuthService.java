@@ -1,4 +1,4 @@
-package com.kefir.infrastructure.security;
+package com.kefir.config.security;
 
 import com.kefir.entities.User;
 import com.kefir.exceptions.ApiException;
