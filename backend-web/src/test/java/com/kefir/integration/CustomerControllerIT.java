@@ -122,7 +122,10 @@ class CustomerControllerIT extends IntegrationTestBase {
             .findByEntityAndEntityIdAndOperation(
                 EntityName.CUSTOMER.name(), customerId, LogOperation.CREATION.name())
             .orElseThrow();
-    assertThat(operationLog.getComments()).isEqualTo("Customer successfully created");
+    assertThat(operationLog.getComments())
+        .isEqualTo(
+            "Customer successfully created with id 1 - name: John Doe - customer type: RETAIL -"
+                + " document type: DNI - document number: 33555677 - email: johndoe@gmail.com");
   }
 
   @Test
