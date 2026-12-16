@@ -30,5 +30,6 @@
     <include file="/db/changelog/changesets/022-create-accounting-account-table.xml"/>
     <include file="/db/changelog/changesets/023-create-journal-entry-table.xml"/>
     <include file="/db/changelog/changesets/024-create-journal-entry-line-table.xml"/>
+    <include file="/db/changelog/changesets/025-update-operation-log-comments-field.xml"/>
 
 </databaseChangeLog>
