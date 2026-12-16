@@ -4,5 +4,6 @@
   "documentType": "DNI",
   "documentNumber": "33555677",
   "personType": "NATURAL",
-  "customerType": "RETAIL"
+  "customerType": "RETAIL",
+  "email" : "johndoe@gmail.com"
 }

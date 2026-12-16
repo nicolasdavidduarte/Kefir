@@ -10,9 +10,11 @@ import com.kefir.entities.PersonType;
 import com.kefir.entities.User;
 import com.kefir.enums.AccountStatus;
 import com.kefir.enums.CustomerStatus;
-import com.kefir.enums.EntityName;
 import com.kefir.enums.LoanStatus;
-import com.kefir.enums.LogOperation;
+import com.kefir.events.customer.CustomerActivatedEvent;
+import com.kefir.events.customer.CustomerCreatedEvent;
+import com.kefir.events.customer.CustomerDeactivatedEvent;
+import com.kefir.events.customer.CustomerUpdatedEvent;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
 import com.kefir.persistence.repositories.AccountRepository;
@@ -20,14 +22,13 @@ import com.kefir.persistence.repositories.CustomerRepository;
 import com.kefir.persistence.repositories.LoanRepository;
 import com.kefir.services.customertype.CustomerTypeService;
 import com.kefir.services.documenttype.DocumentTypeService;
-import com.kefir.services.operationlog.OperationLogService;
 import com.kefir.services.persontype.PersonTypeService;
 import com.kefir.services.user.UserService;
 import com.kefir.web.dtos.customer.CustomerCreationRequest;
 import com.kefir.web.dtos.customer.CustomerResponse;
 import com.kefir.web.dtos.customer.CustomerUpdateRequest;
-import com.kefir.web.dtos.operationLog.OperationLogCommand;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,9 +41,9 @@ public class CustomerCommandService {
   private final CustomerTypeService customerTypeService;
   private final AuthService authService;
   private final UserService userService;
-  private final OperationLogService operationLogService;
   private final AccountRepository accountRepository;
   private final LoanRepository loanRepository;
+  private final ApplicationEventPublisher applicationEventPublisher;
 
   public CustomerCommandService(
       CustomerRepository customerRepository,
@@ -51,18 +52,18 @@ public class CustomerCommandService {
       AuthService authService,
       UserService userService,
       PersonTypeService personTypeService,
-      OperationLogService operationLogService,
       AccountRepository accountRepository,
-      LoanRepository loanRepository) {
+      LoanRepository loanRepository,
+      ApplicationEventPublisher applicationEventPublisher) {
     this.customerRepository = customerRepository;
     this.documentTypeService = documentTypeService;
     this.personTypeService = personTypeService;
     this.customerTypeService = customerTypeService;
     this.authService = authService;
     this.userService = userService;
-    this.operationLogService = operationLogService;
     this.accountRepository = accountRepository;
     this.loanRepository = loanRepository;
+    this.applicationEventPublisher = applicationEventPublisher;
   }
 
   @Transactional
@@ -93,12 +94,15 @@ public class CustomerCommandService {
 
     customerRepository.save(newCustomer);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.CREATION,
-            EntityName.CUSTOMER,
+    applicationEventPublisher.publishEvent(
+        new CustomerCreatedEvent(
             newCustomer.getId(),
-            "Customer successfully created",
+            newCustomer.getFullname(),
+            customerType.getName(),
+            documentType.getName(),
+            request.documentNumber(),
+            request.email(),
+            "",
             user));
 
     return CustomerResponse.fromEntity(newCustomer);
@@ -138,13 +142,8 @@ public class CustomerCommandService {
         request.email(),
         user);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.UPDATE,
-            EntityName.CUSTOMER,
-            customer.getId(),
-            "Customer successfully updated",
-            user));
+    applicationEventPublisher.publishEvent(
+        new CustomerUpdatedEvent(id, "Customer successfully updated", user));
 
     return CustomerResponse.fromEntity(customer);
   }
@@ -160,13 +159,8 @@ public class CustomerCommandService {
 
     customer.activate(user);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.ACTIVATE,
-            EntityName.CUSTOMER,
-            customer.getId(),
-            "Customer successfully activated",
-            user));
+    applicationEventPublisher.publishEvent(
+        new CustomerActivatedEvent(id, "Customer successfully activated", user));
 
     return CustomerResponse.fromEntity(customer);
   }
@@ -199,13 +193,8 @@ public class CustomerCommandService {
 
     customer.deactivate(user);
 
-    operationLogService.log(
-        new OperationLogCommand(
-            LogOperation.DEACTIVATION,
-            EntityName.CUSTOMER,
-            customer.getId(),
-            "Customer successfully deactivated",
-            user));
+    applicationEventPublisher.publishEvent(
+        new CustomerDeactivatedEvent(id, "Customer successfully deactivated", user));
 
     return CustomerResponse.fromEntity(customer);
   }
