@@ -1,0 +1,35 @@
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+           http://www.liquibase.org/xml/ns/dbchangelog
+           https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+<changeSet id="027a" author="ndd">
+        <sql>
+            ALTER TABLE journal_entry_line
+            ADD CONSTRAINT chk_journal_entry_line_non_negative_amounts
+            CHECK (debit_amount >= 0 AND credit_amount >= 0);
+
+            ALTER TABLE journal_entry_line
+            ADD CONSTRAINT chk_journal_entry_line_single_amount
+            CHECK (NOT (debit_amount > 0 AND credit_amount > 0));
+        </sql>
+    </changeSet>
+
+    <changeSet id="027b" author="ndd">
+        <createIndex
+                tableName="journal_entry"
+                indexName="idx_journal_entry_entity">
+            <column name="entity_type"/>
+            <column name="entity_id"/>
+        </createIndex>
+
+        <createIndex
+                tableName="journal_entry"
+                indexName="idx_journal_entry_operation_date">
+            <column name="operation_date"/>
+        </createIndex>
+    </changeSet>
+
+</databaseChangeLog>

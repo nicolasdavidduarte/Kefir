@@ -31,5 +31,6 @@
     <include file="/db/changelog/changesets/023-create-journal-entry-table.xml"/>
     <include file="/db/changelog/changesets/024-create-journal-entry-line-table.xml"/>
     <include file="/db/changelog/changesets/025-update-operation-log-comments-field.xml"/>
-
+    <include file="/db/changelog/changesets/026-insert-accounting-accounts-baseline.xml"/>
+    <include file="/db/changelog/changesets/027-add-journal-entry-indexes-and-constraints.xml"/>
 </databaseChangeLog>

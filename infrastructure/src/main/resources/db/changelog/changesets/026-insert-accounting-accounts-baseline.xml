@@ -1,0 +1,110 @@
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="
+           http://www.liquibase.org/xml/ns/dbchangelog
+           https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="026" author="ndd">
+        <!-- ASSETS -->
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="1000"/>
+            <column name="name" value="Assets"/>
+            <column name="account_type" value="ASSET"/>
+            <column name="normal_balance" value="DEBIT"/>
+            <column name="posting_allowed" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="1100"/>
+            <column name="name" value="Loans Receivable - Principal"/>
+            <column name="account_type" value="ASSET"/>
+            <column name="normal_balance" value="DEBIT"/>
+            <column name="parent_account_id" valueComputed="(select id from accounting_account where account_code = '1000')"/>
+            <column name="posting_allowed" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="1110"/>
+            <column name="name" value="Accrued Interest Receivable"/>
+            <column name="account_type" value="ASSET"/>
+            <column name="normal_balance" value="DEBIT"/>
+            <column name="parent_account_id" valueComputed="(select id from accounting_account where account_code = '1000')"/>
+            <column name="posting_allowed" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <!-- LIABILITIES -->
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="2000"/>
+            <column name="name" value="Liabilities"/>
+            <column name="account_type" value="LIABILITY"/>
+            <column name="normal_balance" value="CREDIT"/>
+            <column name="posting_allowed" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="2100"/>
+            <column name="name" value="Customer Deposits"/>
+            <column name="account_type" value="LIABILITY"/>
+            <column name="normal_balance" value="CREDIT"/>
+            <column name="parent_account_id" valueComputed="(select id from accounting_account where account_code = '2000')"/>
+            <column name="posting_allowed" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <!-- REVENUE -->
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="4000"/>
+            <column name="name" value="Revenue"/>
+            <column name="account_type" value="REVENUE"/>
+            <column name="normal_balance" value="CREDIT"/>
+            <column name="posting_allowed" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="4100"/>
+            <column name="name" value="Loan Interest Income"/>
+            <column name="account_type" value="REVENUE"/>
+            <column name="normal_balance" value="CREDIT"/>
+            <column name="parent_account_id" valueComputed="(select id from accounting_account where account_code = '4000')"/>
+            <column name="posting_allowed" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <!-- EXPENSES -->
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="5000"/>
+            <column name="name" value="Expenses"/>
+            <column name="account_type" value="EXPENSE"/>
+            <column name="normal_balance" value="DEBIT"/>
+            <column name="posting_allowed" valueBoolean="false"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+        <insert schemaName="public" tableName="accounting_account">
+            <column name="account_code" value="5100"/>
+            <column name="name" value="Loan Charge-Off Expense"/>
+            <column name="account_type" value="EXPENSE"/>
+            <column name="normal_balance" value="DEBIT"/>
+            <column name="parent_account_id" valueComputed="(select id from accounting_account where account_code = '5000')"/>
+            <column name="posting_allowed" valueBoolean="true"/>
+            <column name="active" valueBoolean="true"/>
+            <column name="created_by" valueComputed="(SELECT id FROM core_user WHERE username = 'SYSTEM')"/>
+            <column name="created_at" valueDate="2026-12-16 00:00:00.000"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
