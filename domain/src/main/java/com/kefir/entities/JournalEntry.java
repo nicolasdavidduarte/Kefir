@@ -20,10 +20,14 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -65,7 +69,7 @@ public class JournalEntry {
 
   @OneToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "reversal_of_entry_id")
-  private JournalEntry reversalOfEntryId;
+  private JournalEntry reversalOfEntry;
 
   @Column(name = "comments")
   private String comments;
@@ -105,6 +109,9 @@ public class JournalEntry {
   }
 
   public void addLine(JournalEntryLine line) {
+    if (line == null || line.getJournalEntry() != null) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+    }
     lines.add(line);
     line.setJournalEntry(this);
   }
@@ -130,10 +137,15 @@ public class JournalEntry {
     BigDecimal totalDebits = BigDecimal.ZERO;
     BigDecimal totalCredits = BigDecimal.ZERO;
     List<JournalEntryLine> validatedLines = new ArrayList<>(lines.size());
+    Set<JournalEntryLine> seenLines = Collections.newSetFromMap(new IdentityHashMap<>());
 
     for (int i = 0; i < lines.size(); i++) {
       JournalEntryLine line = lines.get(i);
-      if (line == null || line.getDebitAmount() == null || line.getCreditAmount() == null) {
+      if (line == null
+          || line.getJournalEntry() != null
+          || !seenLines.add(line)
+          || line.getDebitAmount() == null
+          || line.getCreditAmount() == null) {
         throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
       }
 
@@ -143,9 +155,14 @@ public class JournalEntry {
         throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
       }
 
+      BigDecimal debitAmount = requireExactScaleFour(line.getDebitAmount());
+      BigDecimal creditAmount = requireExactScaleFour(line.getCreditAmount());
+
       line.setLineNumber(i + 1);
-      totalDebits = totalDebits.add(line.getDebitAmount());
-      totalCredits = totalCredits.add(line.getCreditAmount());
+      line.setDebitAmount(debitAmount);
+      line.setCreditAmount(creditAmount);
+      totalDebits = totalDebits.add(debitAmount);
+      totalCredits = totalCredits.add(creditAmount);
       validatedLines.add(line);
     }
 
@@ -184,7 +201,7 @@ public class JournalEntry {
       throw new DomainException(DomainErrorCode.JOURNAL_ENTRY_NOT_POSTED);
     }
 
-    if (JournalEntryType.REVERSAL.name().equals(this.entryType) || this.reversalOfEntryId != null) {
+    if (JournalEntryType.REVERSAL.name().equals(this.entryType) || this.reversalOfEntry != null) {
       throw new DomainException(DomainErrorCode.JOURNAL_ENTRY_CANNOT_REVERSE_REVERSAL);
     }
 
@@ -203,7 +220,7 @@ public class JournalEntry {
     JournalEntry reversedEntry = new JournalEntry();
     reversedEntry.setEntryType(JournalEntryType.REVERSAL.name());
     reversedEntry.setCustomerName(this.customerName);
-    reversedEntry.setReversalOfEntryId(this);
+    reversedEntry.setReversalOfEntry(this);
     reversedEntry.setCustomerDocumentType(this.customerDocumentType);
     reversedEntry.setCustomerDocumentNumber(this.customerDocumentNumber);
     reversedEntry.setEntityType(this.entityType);
@@ -218,5 +235,13 @@ public class JournalEntry {
     this.lines.stream().map(JournalEntryLine::reverseLine).forEach(reversedEntry::addLine);
 
     return reversedEntry;
+  }
+
+  private static BigDecimal requireExactScaleFour(BigDecimal amount) {
+    try {
+      return amount.setScale(4, RoundingMode.UNNECESSARY);
+    } catch (ArithmeticException ex) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+    }
   }
 }

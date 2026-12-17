@@ -40,7 +40,7 @@ public class AccountingAccount {
   private String normalBalance;
 
   @Column(name = "parent_account_id")
-  private String parentAccountId;
+  private AccountingAccount parentAccount;
 
   @Column(name = "posting_allowed", nullable = false)
   private boolean postingAllowed;

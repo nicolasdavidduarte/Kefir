@@ -58,10 +58,10 @@ public class JournalEntryLine {
   @Column(name = "accounting_account_name", nullable = false)
   private String accountingAccountName;
 
-  @Column(name = "debit_amount", nullable = false)
+  @Column(name = "debit_amount", nullable = false, precision = 19, scale = 4)
   private BigDecimal debitAmount;
 
-  @Column(name = "credit_amount", nullable = false)
+  @Column(name = "credit_amount", nullable = false, precision = 19, scale = 4)
   private BigDecimal creditAmount;
 
   @Override
