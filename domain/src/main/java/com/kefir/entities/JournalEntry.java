@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import lombok.AllArgsConstructor;
@@ -138,6 +139,7 @@ public class JournalEntry {
     BigDecimal totalCredits = BigDecimal.ZERO;
     List<JournalEntryLine> validatedLines = new ArrayList<>(lines.size());
     Set<JournalEntryLine> seenLines = Collections.newSetFromMap(new IdentityHashMap<>());
+    String entryCurrency = null;
 
     for (int i = 0; i < lines.size(); i++) {
       JournalEntryLine line = lines.get(i);
@@ -147,6 +149,13 @@ public class JournalEntry {
           || line.getDebitAmount() == null
           || line.getCreditAmount() == null) {
         throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+      }
+
+      String lineCurrency = normalizeCurrency(line.getCurrencyISOCode());
+      if (entryCurrency == null) {
+        entryCurrency = lineCurrency;
+      } else if (!entryCurrency.equals(lineCurrency)) {
+        throw new DomainException(DomainErrorCode.JOURNAL_ENTRY_CURRENCY_MISMATCH);
       }
 
       int debitSign = line.getDebitAmount().signum();
@@ -159,6 +168,7 @@ public class JournalEntry {
       BigDecimal creditAmount = requireExactScaleFour(line.getCreditAmount());
 
       line.setLineNumber(i + 1);
+      line.setCurrencyISOCode(lineCurrency);
       line.setDebitAmount(debitAmount);
       line.setCreditAmount(creditAmount);
       totalDebits = totalDebits.add(debitAmount);
@@ -235,6 +245,13 @@ public class JournalEntry {
     this.lines.stream().map(JournalEntryLine::reverseLine).forEach(reversedEntry::addLine);
 
     return reversedEntry;
+  }
+
+  private static String normalizeCurrency(String currencyISOCode) {
+    if (currencyISOCode == null || currencyISOCode.isBlank()) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+    }
+    return currencyISOCode.trim().toUpperCase(Locale.ROOT);
   }
 
   private static BigDecimal requireExactScaleFour(BigDecimal amount) {

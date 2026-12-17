@@ -66,7 +66,8 @@ public class AccrueLoansJobConfig {
       BigDecimal air =
           loan.getAnnualInterestRate().divide(BigDecimal.valueOf(100), FINANCIAL_CONTEXT);
       BigDecimal perDiem = air.divide(BigDecimal.valueOf(DAYS_365), FINANCIAL_CONTEXT);
-      BigDecimal interestAmount = loan.getRemainingBalance().multiply(perDiem);
+      BigDecimal interestAmount =
+          loan.getRemainingBalance().multiply(perDiem).setScale(4, RoundingMode.HALF_UP);
       loan.accrueInterest(user, interestAmount);
       return loan;
     };

@@ -66,10 +66,11 @@ public class JournalEntryLine {
 
   @Override
   public String toString() {
+    String journalEntryId = journalEntry != null ? String.valueOf(journalEntry.getId()) : "null";
     return "Id: "
         + id
         + " / Journal entry id: "
-        + journalEntry.getId()
+        + journalEntryId
         + " / Line number: "
         + lineNumber
         + " / Debit amount: "

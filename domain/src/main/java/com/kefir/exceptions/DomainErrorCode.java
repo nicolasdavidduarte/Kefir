@@ -34,7 +34,9 @@ public enum DomainErrorCode {
   JOURNAL_ENTRY_NOT_POSTED(
       "Only posted journal entries can be reversed", DomainErrorType.BUSINESS_RULE),
   JOURNAL_ENTRY_CANNOT_REVERSE_REVERSAL(
-      "A reversal journal entry cannot be reversed", DomainErrorType.BUSINESS_RULE);
+      "A reversal journal entry cannot be reversed", DomainErrorType.BUSINESS_RULE),
+  JOURNAL_ENTRY_CURRENCY_MISMATCH(
+      "All journal entry lines must use the same currency", DomainErrorType.BUSINESS_RULE);
 
   private final String message;
   private final DomainErrorType type;
