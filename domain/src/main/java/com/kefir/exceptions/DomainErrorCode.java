@@ -22,7 +22,19 @@ public enum DomainErrorCode {
   ACCOUNT_NOT_VALID_FOR_CLOSURE("Account is not valid for closure", DomainErrorType.BUSINESS_RULE),
 
   // CUSTOMER
-  CUSTOMER_NOT_VALID("Customer is not in a valid state", DomainErrorType.BUSINESS_RULE);
+  CUSTOMER_NOT_VALID("Customer is not in a valid state", DomainErrorType.BUSINESS_RULE),
+
+  // JOURNAL ENTRY
+  INVALID_JOURNAL_ENTRY_LINES(
+      "Journal entry must contain at least two valid lines", DomainErrorType.BUSINESS_RULE),
+  UNBALANCED_JOURNAL_ENTRY(
+      "Journal entry total debits must equal total credits", DomainErrorType.BUSINESS_RULE),
+  JOURNAL_ENTRY_ALREADY_REVERSED(
+      "Journal entry has already been reversed", DomainErrorType.BUSINESS_RULE),
+  JOURNAL_ENTRY_NOT_POSTED(
+      "Only posted journal entries can be reversed", DomainErrorType.BUSINESS_RULE),
+  JOURNAL_ENTRY_CANNOT_REVERSE_REVERSAL(
+      "A reversal journal entry cannot be reversed", DomainErrorType.BUSINESS_RULE);
 
   private final String message;
   private final DomainErrorType type;
