@@ -39,7 +39,8 @@ public class AccountingAccount {
   @Column(name = "normal_balance", nullable = false)
   private String normalBalance;
 
-  @Column(name = "parent_account_id")
+  @ManyToOne(fetch = FetchType.LAZY)
+  @JoinColumn(name = "parent_account_id")
   private AccountingAccount parentAccount;
 
   @Column(name = "posting_allowed", nullable = false)
