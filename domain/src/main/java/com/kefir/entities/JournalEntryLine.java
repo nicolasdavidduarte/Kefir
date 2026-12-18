@@ -19,7 +19,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Getter
-@Setter(AccessLevel.PACKAGE)
 @Entity
 @Table(name = "journal_entry_line")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -30,6 +29,7 @@ public class JournalEntryLine {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
+  @Setter
   @ManyToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "journal_entry_id", nullable = false)
   private JournalEntry journalEntry;
@@ -135,18 +135,18 @@ public class JournalEntryLine {
   public JournalEntryLine reverseLine() {
     JournalEntryLine reversed = new JournalEntryLine();
 
-    reversed.setLineNumber(this.lineNumber);
-    reversed.setAccountNumber(this.accountNumber);
-    reversed.setBankId(this.bankId);
-    reversed.setBank(this.bank);
-    reversed.setBankBranchNumber(this.bankBranchNumber);
-    reversed.setCurrencyISOCode(this.currencyISOCode);
-    reversed.setAccountingAccountId(this.accountingAccountId);
-    reversed.setAccountingAccountCode(this.accountingAccountCode);
-    reversed.setAccountingAccountName(this.accountingAccountName);
+    reversed.lineNumber = this.lineNumber;
+    reversed.accountNumber = this.accountNumber;
+    reversed.bankId = this.bankId;
+    reversed.bank = this.bank;
+    reversed.bankBranchNumber = this.bankBranchNumber;
+    reversed.currencyISOCode = this.currencyISOCode;
+    reversed.accountingAccountId = this.accountingAccountId;
+    reversed.accountingAccountCode = this.accountingAccountCode;
+    reversed.accountingAccountName = this.accountingAccountName;
 
-    reversed.setDebitAmount(this.creditAmount);
-    reversed.setCreditAmount(this.debitAmount);
+    reversed.debitAmount = this.creditAmount;
+    reversed.creditAmount = this.debitAmount;
 
     return reversed;
   }

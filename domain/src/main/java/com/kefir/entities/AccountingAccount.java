@@ -10,17 +10,13 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.OffsetDateTime;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Getter
-@Setter
 @Entity
 @Table(name = "accounting_account")
 @NoArgsConstructor
-@AllArgsConstructor
 public class AccountingAccount {
 
   @Id
@@ -70,5 +66,21 @@ public class AccountingAccount {
 
   public boolean canPost() {
     return active && postingAllowed;
+  }
+
+  public void activate() {
+    active = true;
+  }
+
+  public void deactivate() {
+    active = false;
+  }
+
+  public void enablePosting() {
+    postingAllowed = true;
+  }
+
+  public void disablePosting() {
+    postingAllowed = false;
   }
 }

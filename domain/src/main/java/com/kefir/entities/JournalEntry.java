@@ -33,10 +33,8 @@ import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lombok.Setter;
 
 @Getter
-@Setter(AccessLevel.PRIVATE)
 @Entity
 @Table(name = "journal_entry")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -200,19 +198,19 @@ public class JournalEntry {
     OffsetDateTime now = OffsetDateTime.now();
 
     JournalEntry entry = new JournalEntry();
-    entry.setEntryType(entryType.name());
-    entry.setCustomerName(customer.getFullname());
-    entry.setCustomerDocumentType(customer.getDocumentType().getName());
-    entry.setCustomerDocumentNumber(customer.getDocumentNumber());
-    entry.setEntityType(entityType != null ? entityType.name() : null);
-    entry.setEntityId(entityId);
-    entry.setComments(comments);
-    entry.setOperationDate(operationDate != null ? operationDate : now);
-    entry.setCreatedAt(now);
-    entry.setCreatedBy(createdBy);
+    entry.entryType = entryType.name();
+    entry.customerName = customer.getFullname();
+    entry.customerDocumentType = customer.getDocumentType().getName();
+    entry.customerDocumentNumber = customer.getDocumentNumber();
+    entry.entityType = entityType != null ? entityType.name() : null;
+    entry.entityId = entityId;
+    entry.comments = comments;
+    entry.operationDate = operationDate != null ? operationDate : now;
+    entry.createdAt = now;
+    entry.createdBy = createdBy;
     validatedLines.forEach(entry::addLine);
-    entry.setStatus(JournalEntryStatus.POSTED);
-    entry.setPostedAt(now);
+    entry.status = JournalEntryStatus.POSTED;
+    entry.postedAt = now;
 
     return entry;
   }
@@ -251,7 +249,7 @@ public class JournalEntry {
 
     JournalEntry reversedEntry = createReversedEntry(createdBy, comments);
     this.reversedByEntry = reversedEntry;
-    this.setStatus(JournalEntryStatus.REVERSED);
+    this.status = JournalEntryStatus.REVERSED;
 
     return reversedEntry;
   }
@@ -260,20 +258,20 @@ public class JournalEntry {
     OffsetDateTime now = OffsetDateTime.now();
 
     JournalEntry reversedEntry = new JournalEntry();
-    reversedEntry.setEntryType(JournalEntryType.REVERSAL.name());
-    reversedEntry.setCustomerName(this.customerName);
-    reversedEntry.setReversalOfEntry(this);
-    reversedEntry.setCustomerDocumentType(this.customerDocumentType);
-    reversedEntry.setCustomerDocumentNumber(this.customerDocumentNumber);
-    reversedEntry.setEntityType(this.entityType);
-    reversedEntry.setEntityId(this.entityId);
-    reversedEntry.setComments(comments);
-    reversedEntry.setOperationDate(now);
-    reversedEntry.setCreatedAt(now);
-    reversedEntry.setCreatedBy(createdBy);
+    reversedEntry.entryType = JournalEntryType.REVERSAL.name();
+    reversedEntry.customerName = this.customerName;
+    reversedEntry.reversalOfEntry = this;
+    reversedEntry.customerDocumentType = this.customerDocumentType;
+    reversedEntry.customerDocumentNumber = this.customerDocumentNumber;
+    reversedEntry.entityType = this.entityType;
+    reversedEntry.entityId = this.entityId;
+    reversedEntry.comments = comments;
+    reversedEntry.operationDate = now;
+    reversedEntry.createdAt = now;
+    reversedEntry.createdBy = createdBy;
     this.lines.stream().map(JournalEntryLine::reverseLine).forEach(reversedEntry::addLine);
-    reversedEntry.setStatus(JournalEntryStatus.POSTED);
-    reversedEntry.setPostedAt(now);
+    reversedEntry.status = JournalEntryStatus.POSTED;
+    reversedEntry.postedAt = now;
 
     return reversedEntry;
   }
