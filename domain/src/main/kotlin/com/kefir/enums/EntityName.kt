@@ -6,4 +6,5 @@ enum class EntityName {
     BANK,
     LOAN,
     LOAN_TYPE,
+    JOURNAL_ENTRY,
 }
