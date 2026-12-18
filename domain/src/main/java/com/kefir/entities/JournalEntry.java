@@ -29,17 +29,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Getter
-@Setter
+@Setter(AccessLevel.PRIVATE)
 @Entity
 @Table(name = "journal_entry")
-@NoArgsConstructor
-@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class JournalEntry {
 
   @Id
@@ -71,6 +72,11 @@ public class JournalEntry {
   @OneToOne(fetch = FetchType.LAZY)
   @JoinColumn(name = "reversal_of_entry_id")
   private JournalEntry reversalOfEntry;
+
+  @OneToOne(
+      mappedBy = "reversalOfEntry",
+      cascade = {CascadeType.PERSIST, CascadeType.MERGE})
+  private JournalEntry reversedByEntry;
 
   @Column(name = "comments")
   private String comments;
@@ -109,7 +115,14 @@ public class JournalEntry {
         + comments;
   }
 
-  public void addLine(JournalEntryLine line) {
+  public List<JournalEntryLine> getLines() {
+    return Collections.unmodifiableList(lines);
+  }
+
+  private void addLine(JournalEntryLine line) {
+    if (this.status == JournalEntryStatus.POSTED || this.status == JournalEntryStatus.REVERSED) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+    }
     if (line == null || line.getJournalEntry() != null) {
       throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
     }
@@ -131,6 +144,10 @@ public class JournalEntry {
     Objects.requireNonNull(customer, "customer must not be null");
     Objects.requireNonNull(createdBy, "createdBy must not be null");
 
+    if (entryType == JournalEntryType.REVERSAL) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_TYPE);
+    }
+
     if (lines == null || lines.size() < 2) {
       throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
     }
@@ -151,6 +168,8 @@ public class JournalEntry {
         throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
       }
 
+      validatePostingAccount(line);
+
       String lineCurrency = normalizeCurrency(line.getCurrencyISOCode());
       if (entryCurrency == null) {
         entryCurrency = lineCurrency;
@@ -167,13 +186,11 @@ public class JournalEntry {
       BigDecimal debitAmount = requireExactScaleFour(line.getDebitAmount());
       BigDecimal creditAmount = requireExactScaleFour(line.getCreditAmount());
 
-      line.setLineNumber(i + 1);
-      line.setCurrencyISOCode(lineCurrency);
-      line.setDebitAmount(debitAmount);
-      line.setCreditAmount(creditAmount);
+      JournalEntryLine ownedLine =
+          line.copyForPosting(i + 1, lineCurrency, debitAmount, creditAmount);
       totalDebits = totalDebits.add(debitAmount);
       totalCredits = totalCredits.add(creditAmount);
-      validatedLines.add(line);
+      validatedLines.add(ownedLine);
     }
 
     if (totalDebits.signum() <= 0 || totalDebits.compareTo(totalCredits) != 0) {
@@ -189,13 +206,13 @@ public class JournalEntry {
     entry.setCustomerDocumentNumber(customer.getDocumentNumber());
     entry.setEntityType(entityType != null ? entityType.name() : null);
     entry.setEntityId(entityId);
-    entry.setStatus(JournalEntryStatus.POSTED);
     entry.setComments(comments);
     entry.setOperationDate(operationDate != null ? operationDate : now);
     entry.setCreatedAt(now);
     entry.setCreatedBy(createdBy);
-    entry.setPostedAt(now);
     validatedLines.forEach(entry::addLine);
+    entry.setStatus(JournalEntryStatus.POSTED);
+    entry.setPostedAt(now);
 
     return entry;
   }
@@ -203,7 +220,7 @@ public class JournalEntry {
   public JournalEntry reverse(User createdBy, String comments) {
     Objects.requireNonNull(createdBy, "createdBy must not be null");
 
-    if (this.status == JournalEntryStatus.REVERSED) {
+    if (this.status == JournalEntryStatus.REVERSED || this.reversedByEntry != null) {
       throw new DomainException(DomainErrorCode.JOURNAL_ENTRY_ALREADY_REVERSED);
     }
 
@@ -219,9 +236,24 @@ public class JournalEntry {
       throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
     }
 
+    BigDecimal totalDebits = BigDecimal.ZERO;
+    BigDecimal totalCredits = BigDecimal.ZERO;
+    for (JournalEntryLine line : this.lines) {
+      if (line == null || line.getDebitAmount() == null || line.getCreditAmount() == null) {
+        throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+      }
+      totalDebits = totalDebits.add(line.getDebitAmount());
+      totalCredits = totalCredits.add(line.getCreditAmount());
+    }
+    if (totalDebits.signum() <= 0 || totalDebits.compareTo(totalCredits) != 0) {
+      throw new DomainException(DomainErrorCode.UNBALANCED_JOURNAL_ENTRY);
+    }
+
+    JournalEntry reversedEntry = createReversedEntry(createdBy, comments);
+    this.reversedByEntry = reversedEntry;
     this.setStatus(JournalEntryStatus.REVERSED);
 
-    return createReversedEntry(createdBy, comments);
+    return reversedEntry;
   }
 
   private JournalEntry createReversedEntry(User createdBy, String comments) {
@@ -235,16 +267,27 @@ public class JournalEntry {
     reversedEntry.setCustomerDocumentNumber(this.customerDocumentNumber);
     reversedEntry.setEntityType(this.entityType);
     reversedEntry.setEntityId(this.entityId);
-    reversedEntry.setStatus(JournalEntryStatus.POSTED);
     reversedEntry.setComments(comments);
     reversedEntry.setOperationDate(now);
     reversedEntry.setCreatedAt(now);
     reversedEntry.setCreatedBy(createdBy);
+    this.lines.stream().map(JournalEntryLine::reverseLine).forEach(reversedEntry::addLine);
+    reversedEntry.setStatus(JournalEntryStatus.POSTED);
     reversedEntry.setPostedAt(now);
 
-    this.lines.stream().map(JournalEntryLine::reverseLine).forEach(reversedEntry::addLine);
-
     return reversedEntry;
+  }
+
+  private static void validatePostingAccount(JournalEntryLine line) {
+    AccountingAccount account = line.getAccountingAccount();
+    if (account == null || !account.canPost() || account.getId() == null) {
+      throw new DomainException(DomainErrorCode.ACCOUNTING_ACCOUNT_NOT_POSTABLE);
+    }
+    if (!Objects.equals(line.getAccountingAccountId(), account.getId().longValue())
+        || !Objects.equals(line.getAccountingAccountCode(), account.getAccountCode())
+        || !Objects.equals(line.getAccountingAccountName(), account.getName())) {
+      throw new DomainException(DomainErrorCode.INVALID_JOURNAL_ENTRY_LINES);
+    }
   }
 
   private static String normalizeCurrency(String currencyISOCode) {

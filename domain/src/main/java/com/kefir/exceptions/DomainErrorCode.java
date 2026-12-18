@@ -36,7 +36,12 @@ public enum DomainErrorCode {
   JOURNAL_ENTRY_CANNOT_REVERSE_REVERSAL(
       "A reversal journal entry cannot be reversed", DomainErrorType.BUSINESS_RULE),
   JOURNAL_ENTRY_CURRENCY_MISMATCH(
-      "All journal entry lines must use the same currency", DomainErrorType.BUSINESS_RULE);
+      "All journal entry lines must use the same currency", DomainErrorType.BUSINESS_RULE),
+  ACCOUNTING_ACCOUNT_NOT_POSTABLE(
+      "Accounting account is inactive or does not allow posting", DomainErrorType.BUSINESS_RULE),
+  INVALID_JOURNAL_ENTRY_TYPE(
+      "Reversal journal entries can only be created by reversing an existing entry",
+      DomainErrorType.BUSINESS_RULE);
 
   private final String message;
   private final DomainErrorType type;
