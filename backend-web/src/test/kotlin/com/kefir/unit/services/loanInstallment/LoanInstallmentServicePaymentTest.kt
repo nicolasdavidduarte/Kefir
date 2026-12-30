@@ -12,6 +12,7 @@ import com.kefir.enums.AmortizationTypeName
 import com.kefir.enums.LoanInstallmentStatus
 import com.kefir.enums.LoanStatus
 import com.kefir.enums.PaymentMethodName
+import com.kefir.ledger.JournalEntryService
 import com.kefir.persistence.repositories.LoanInstallmentRepository
 import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.account.AccountCommandService
@@ -38,6 +39,7 @@ class LoanInstallmentServicePaymentTest {
     private val accountCommandService: AccountCommandService = mockk()
     private val userService: UserService = mockk()
     private val authService: AuthService = mockk()
+    private val journalEntryService: JournalEntryService = mockk()
 
     private val germanCalculator = GermanAmortizationCalculator()
 
@@ -49,6 +51,7 @@ class LoanInstallmentServicePaymentTest {
         accountCommandService = accountCommandService,
         userService = userService,
         authService = authService,
+        journalEntryService = journalEntryService,
         calculatorsList = listOf(germanCalculator),
     )
 
@@ -125,6 +128,7 @@ class LoanInstallmentServicePaymentTest {
         every { paymentMethodService.getByName(PaymentMethodName.CASH.name) } returns paymentMethod
         every { loanInstallmentPaymentService.create(any(), any()) } returns mockk(relaxed = true)
         every { account.subtractBalance(any(), any()) } returns Unit
+        every { journalEntryService.recordInstallmentPayment(any(), any(), any()) } returns mockk(relaxed = true)
     }
 
     @Test

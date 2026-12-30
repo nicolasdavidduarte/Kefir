@@ -2,6 +2,7 @@ package com.kefir.loan;
 
 import com.kefir.entities.Loan;
 import com.kefir.entities.User;
+import com.kefir.ledger.JournalEntryService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.math.BigDecimal;
@@ -15,7 +16,9 @@ import org.springframework.batch.core.scope.context.StepContext;
 import org.springframework.batch.core.scope.context.StepSynchronizationManager;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
+import org.springframework.batch.infrastructure.item.Chunk;
 import org.springframework.batch.infrastructure.item.ItemProcessor;
+import org.springframework.batch.infrastructure.item.ItemWriter;
 import org.springframework.batch.infrastructure.item.database.JpaItemWriter;
 import org.springframework.batch.infrastructure.item.database.JpaPagingItemReader;
 import org.springframework.batch.infrastructure.item.database.builder.JpaItemWriterBuilder;
@@ -25,13 +28,16 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 @Configuration
 public class AccrueLoansJobConfig {
-
-  private final DatabaseCheckListener databaseCheckListener;
   private final Integer DAYS_365 = 365;
   private static final MathContext FINANCIAL_CONTEXT = new MathContext(16, RoundingMode.HALF_UP);
 
-  public AccrueLoansJobConfig(DatabaseCheckListener databaseCheckListener) {
+  private final DatabaseCheckListener databaseCheckListener;
+  private final JournalEntryService journalEntryService;
+
+  public AccrueLoansJobConfig(
+      DatabaseCheckListener databaseCheckListener, JournalEntryService journalEntryService) {
     this.databaseCheckListener = databaseCheckListener;
+    this.journalEntryService = journalEntryService;
   }
 
   @Bean
@@ -47,11 +53,11 @@ public class AccrueLoansJobConfig {
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
       JpaPagingItemReader<Loan> reader,
-      ItemProcessor<Loan, Loan> processor,
-      JpaItemWriter<Loan> writer) {
+      ItemProcessor<Loan, AccruedLoan> processor,
+      ItemWriter<AccruedLoan> writer) {
 
     return new StepBuilder("accrueLoansStep", jobRepository)
-        .<Loan, Loan>chunk(10)
+        .<Loan, AccruedLoan>chunk(10)
         .transactionManager(transactionManager)
         .reader(reader)
         .processor(processor)
@@ -60,7 +66,7 @@ public class AccrueLoansJobConfig {
   }
 
   @Bean
-  public ItemProcessor<Loan, Loan> loanAccrualProcessor(EntityManager em) {
+  public ItemProcessor<Loan, AccruedLoan> loanAccrualProcessor(EntityManager em) {
     return loan -> {
       User user = getSystemUser(em);
       BigDecimal air =
@@ -69,7 +75,18 @@ public class AccrueLoansJobConfig {
       BigDecimal interestAmount =
           loan.getRemainingBalance().multiply(perDiem).setScale(4, RoundingMode.HALF_UP);
       loan.accrueInterest(user, interestAmount);
-      return loan;
+      return new AccruedLoan(loan, interestAmount, user);
+    };
+  }
+
+  @Bean
+  public ItemWriter<AccruedLoan> loanAccrualWriter(JpaItemWriter<Loan> loanWriter) {
+    return chunk -> {
+      Chunk<Loan> loans = new Chunk<>(chunk.getItems().stream().map(AccruedLoan::loan).toList());
+      loanWriter.write(loans);
+      for (AccruedLoan item : chunk.getItems()) {
+        journalEntryService.recordInterestAccrual(item.loan(), item.interestAmount(), item.user());
+      }
     };
   }
 
@@ -78,6 +95,8 @@ public class AccrueLoansJobConfig {
   public JpaItemWriter<Loan> loanWriter(EntityManagerFactory emf) {
     return new JpaItemWriterBuilder<Loan>().entityManagerFactory(emf).build();
   }
+
+  public record AccruedLoan(Loan loan, BigDecimal interestAmount, User user) {}
 
   private User getSystemUser(EntityManager em) {
     StepContext stepContext = StepSynchronizationManager.getContext();

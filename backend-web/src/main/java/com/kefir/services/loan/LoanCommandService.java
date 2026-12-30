@@ -7,6 +7,7 @@ import com.kefir.events.loan.LoanChargedOffEvent;
 import com.kefir.events.loan.LoanCreatedEvent;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
+import com.kefir.ledger.JournalEntryService;
 import com.kefir.persistence.repositories.AccountRepository;
 import com.kefir.persistence.repositories.CustomerRepository;
 import com.kefir.persistence.repositories.LoanRepository;
@@ -42,6 +43,7 @@ public class LoanCommandService {
   private final CurrencyService currencyService;
   private final AmortizationTypeService amortizationTypeService;
   private final ApplicationEventPublisher applicationEventPublisher;
+  private final JournalEntryService journalEntryService;
 
   public LoanCommandService(
       LoanRepository loanRepository,
@@ -55,7 +57,8 @@ public class LoanCommandService {
       CurrencyService currencyService,
       UserService userService,
       AmortizationTypeService amortizationTypeService,
-      ApplicationEventPublisher applicationEventPublisher) {
+      ApplicationEventPublisher applicationEventPublisher,
+      JournalEntryService journalEntryService) {
     this.loanRepository = loanRepository;
     this.accountRepository = accountRepository;
     this.registry = registry;
@@ -68,6 +71,7 @@ public class LoanCommandService {
     this.amortizationTypeService = amortizationTypeService;
     this.accountCommandService = accountCommandService;
     this.applicationEventPublisher = applicationEventPublisher;
+    this.journalEntryService = journalEntryService;
   }
 
   @Transactional
@@ -138,25 +142,6 @@ public class LoanCommandService {
   }
 
   @Transactional
-  public LoanResponse chargeOff(Long id, LoanChargeOffRequest chargeOffRequest) {
-    Loan loan =
-        loanRepository
-            .findByIdForUpdate(id)
-            .orElseThrow(() -> new ApiException(ErrorCode.LOAN_NOT_FOUND));
-
-    User user = userService.getById(authService.getCurrentUserId());
-
-    loan.chargeOff(user);
-
-    loanInstallmentService.updateInstallmentsForChargeOff(id, user);
-
-    applicationEventPublisher.publishEvent(
-        new LoanChargedOffEvent(loan.getId(), chargeOffRequest.reason(), user));
-
-    return LoanResponse.fromEntity(loan);
-  }
-
-  @Transactional
   public LoanResponse approve(Long id) {
     Account account = accountCommandService.getByLoanIdForUpdate(id);
     account.isActive();
@@ -172,8 +157,31 @@ public class LoanCommandService {
 
     account.addBalance(loan.getPrincipalAmount(), user);
 
+    journalEntryService.recordDisbursement(loan, user);
+
     applicationEventPublisher.publishEvent(
         new LoanApprovedEvent(loan.getId(), "Loan successfully approved", user));
+
+    return LoanResponse.fromEntity(loan);
+  }
+
+  @Transactional
+  public LoanResponse chargeOff(Long id, LoanChargeOffRequest chargeOffRequest) {
+    Loan loan =
+        loanRepository
+            .findByIdForUpdate(id)
+            .orElseThrow(() -> new ApiException(ErrorCode.LOAN_NOT_FOUND));
+
+    User user = userService.getById(authService.getCurrentUserId());
+
+    loan.chargeOff(user);
+
+    loanInstallmentService.updateInstallmentsForChargeOff(id, user);
+
+    journalEntryService.recordChargeOff(loan, user);
+
+    applicationEventPublisher.publishEvent(
+        new LoanChargedOffEvent(loan.getId(), chargeOffRequest.reason(), user));
 
     return LoanResponse.fromEntity(loan);
   }

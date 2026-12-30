@@ -26,6 +26,7 @@ import com.kefir.persistence.repositories.CurrencyRepository;
 import com.kefir.persistence.repositories.CustomerRepository;
 import com.kefir.persistence.repositories.CustomerTypeRepository;
 import com.kefir.persistence.repositories.DocumentTypeRepository;
+import com.kefir.persistence.repositories.JournalEntryRepository;
 import com.kefir.persistence.repositories.LoanInstallmentRepository;
 import com.kefir.persistence.repositories.LoanRepository;
 import com.kefir.persistence.repositories.LoanTypeRepository;
@@ -84,6 +85,8 @@ class LoanControllerIT extends IntegrationTestBase {
   @Autowired private BankBranchRepository bankBranchRepository;
 
   @Autowired private OperationLogRepository operationLogRepository;
+
+  @Autowired private JournalEntryRepository journalEntryRepository;
 
   @BeforeEach
   void setup() {
@@ -525,6 +528,14 @@ class LoanControllerIT extends IntegrationTestBase {
                 EntityName.LOAN.name(), loan.getId(), LogOperation.APPROVAL.name())
             .orElseThrow();
     assertThat(operationLog.getComments()).isEqualTo("Loan successfully approved");
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).hasSize(1);
+    assertThat(journalEntries.getFirst().getEntryType())
+        .isEqualTo(JournalEntryType.DISBURSEMENT.name());
+    assertThat(journalEntries.getFirst().getStatus()).isEqualTo(JournalEntryStatus.POSTED);
   }
 
   @ParameterizedTest
@@ -585,6 +596,14 @@ class LoanControllerIT extends IntegrationTestBase {
         .isEqualTo(
             "Exhausted all internal and external collection efforts; balance deemed"
                 + " uncollectible.");
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).hasSize(1);
+    assertThat(journalEntries.getFirst().getEntryType())
+        .isEqualTo(JournalEntryType.CHARGE_OFF.name());
+    assertThat(journalEntries.getFirst().getStatus()).isEqualTo(JournalEntryStatus.POSTED);
   }
 
   @ParameterizedTest
@@ -654,6 +673,13 @@ class LoanControllerIT extends IntegrationTestBase {
         loan.getPrincipalAmount().subtract(loanInstallment.getPrincipalAmount());
     assertThat(updatedLoan.getRemainingBalance()).isEqualTo(loanRemainingBalance);
     assertThat(loanInstallment.getStatus()).isEqualTo(LoanInstallmentStatus.PAID);
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).hasSize(1);
+    assertThat(journalEntries.getFirst().getEntryType()).isEqualTo(JournalEntryType.PAYMENT.name());
+    assertThat(journalEntries.getFirst().getStatus()).isEqualTo(JournalEntryStatus.POSTED);
   }
 
   @Test
@@ -688,6 +714,11 @@ class LoanControllerIT extends IntegrationTestBase {
         .andExpect(
             jsonPath("message")
                 .value("Account does not have the necessary funds to complete the operation"));
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).isEmpty();
   }
 
   @Test
@@ -726,6 +757,17 @@ class LoanControllerIT extends IntegrationTestBase {
     Loan loanPayOff = loanRepository.findById(loan.getId()).orElseThrow();
     assertThat(loanPayOff.getStatus()).isEqualTo(LoanStatus.CLOSED);
     assertThat(loanPayOff.getRemainingBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).hasSize(4);
+    assertThat(journalEntries)
+        .allSatisfy(
+            entry -> {
+              assertThat(entry.getEntryType()).isEqualTo(JournalEntryType.PAYMENT.name());
+              assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED);
+            });
   }
 
   private Customer createTestCustomer(Integer id, String documentNumber, CustomerStatus status) {

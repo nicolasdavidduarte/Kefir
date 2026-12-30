@@ -28,6 +28,7 @@ public class JournalEntryService {
   private static final String LOANS_RECEIVABLE_CODE = "1100";
   private static final String ACCRUED_INTEREST_RECEIVABLE_CODE = "1110";
   private static final String CUSTOMER_DEPOSITS_CODE = "2100";
+  private static final String LOAN_INTEREST_INCOME_CODE = "4100";
   private static final String CHARGE_OFF_EXPENSE_CODE = "5100";
 
   public JournalEntryService(
@@ -38,7 +39,7 @@ public class JournalEntryService {
   }
 
   @Transactional
-  public JournalEntry recordDisbursement(Loan loan, User user) {
+  public void recordDisbursement(Loan loan, User user) {
 
     List<JournalEntryLine> lines = new ArrayList<>();
 
@@ -84,7 +85,7 @@ public class JournalEntryService {
             user,
             lines);
 
-    return journalEntryRepository.save(entry);
+    journalEntryRepository.save(entry);
   }
 
   @Transactional
@@ -172,12 +173,12 @@ public class JournalEntryService {
   }
 
   @Transactional
-  public JournalEntry recordChargeOff(Loan loan, User user) {
+  public void recordChargeOff(Loan loan, User user) {
     BigDecimal remainingPrincipal =
         loan.getRemainingBalance() != null ? loan.getRemainingBalance() : BigDecimal.ZERO;
 
     if (remainingPrincipal.signum() <= 0) {
-      return null;
+      return;
     }
 
     AccountingAccount chargeOffExpenseAccount = findAccount(CHARGE_OFF_EXPENSE_CODE);
@@ -219,6 +220,54 @@ public class JournalEntryService {
             user,
             lines);
 
-    return journalEntryRepository.save(entry);
+    journalEntryRepository.save(entry);
+  }
+
+  @Transactional
+  public void recordInterestAccrual(Loan loan, BigDecimal interestAmount, User user) {
+    if (interestAmount == null || interestAmount.signum() <= 0) {
+      return;
+    }
+
+    AccountingAccount accruedInterestAccount = findAccount(ACCRUED_INTEREST_RECEIVABLE_CODE);
+    AccountingAccount interestIncomeAccount = findAccount(LOAN_INTEREST_INCOME_CODE);
+
+    String currencyCode = loan.getCurrency().getIsoCode();
+
+    List<JournalEntryLine> lines = new ArrayList<>();
+    lines.add(
+        JournalEntryLine.create(
+            accruedInterestAccount,
+            currencyCode,
+            interestAmount,
+            BigDecimal.ZERO,
+            null,
+            null,
+            null,
+            null));
+
+    lines.add(
+        JournalEntryLine.create(
+            interestIncomeAccount,
+            currencyCode,
+            BigDecimal.ZERO,
+            interestAmount,
+            null,
+            null,
+            null,
+            null));
+
+    JournalEntry entry =
+        JournalEntry.post(
+            JournalEntryType.ACCRUAL,
+            loan.getCustomer(),
+            EntityName.LOAN,
+            loan.getId(),
+            "Daily interest accrual for loan #" + loan.getId(),
+            OffsetDateTime.now(),
+            user,
+            lines);
+
+    journalEntryRepository.save(entry);
   }
 }
