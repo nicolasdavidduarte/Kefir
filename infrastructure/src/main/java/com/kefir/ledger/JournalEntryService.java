@@ -31,6 +31,7 @@ public class JournalEntryService {
   private static final String CUSTOMER_DEPOSITS_CODE = "2100";
   private static final String LOAN_INTEREST_INCOME_CODE = "4100";
   private static final String CHARGE_OFF_EXPENSE_CODE = "5100";
+  private static final BigDecimal MAX_PRINCIPAL_ROUNDING_DIFFERENCE = new BigDecimal("0.01");
 
   public JournalEntryService(
       JournalEntryRepository journalEntryRepository,
@@ -196,6 +197,10 @@ public class JournalEntryService {
 
   @Transactional
   public void reconcileFinalPrincipalSettlement(Loan loan, User user) {
+    if (!hasPostedDisbursement(loan)) {
+      recordDisbursement(loan, user);
+    }
+
     BigDecimal residualPrincipal =
         journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
             EntityName.LOAN.name(),
@@ -203,7 +208,9 @@ public class JournalEntryService {
             List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
             LOANS_RECEIVABLE_CODE);
 
-    if (residualPrincipal == null || residualPrincipal.signum() == 0) {
+    if (residualPrincipal == null
+        || residualPrincipal.abs().compareTo(MAX_PRINCIPAL_ROUNDING_DIFFERENCE) > 0
+        || residualPrincipal.signum() == 0) {
       return;
     }
 
@@ -269,6 +276,14 @@ public class JournalEntryService {
             lines);
 
     journalEntryRepository.save(entry);
+  }
+
+  private boolean hasPostedDisbursement(Loan loan) {
+    return journalEntryRepository.existsByEntityTypeAndEntityIdAndEntryTypeAndStatus(
+        EntityName.LOAN.name(),
+        loan.getId(),
+        JournalEntryType.DISBURSEMENT.name(),
+        JournalEntryStatus.POSTED);
   }
 
   private AccountingAccount findAccount(String accountCode) {

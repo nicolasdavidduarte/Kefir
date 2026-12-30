@@ -13,6 +13,9 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
   List<JournalEntry> findByEntityTypeAndEntityIdOrderByOperationDateDesc(
       String entityType, Long entityId);
 
+  boolean existsByEntityTypeAndEntityIdAndEntryTypeAndStatus(
+      String entityType, Long entityId, String entryType, JournalEntryStatus status);
+
   @Query(
       """
       SELECT COALESCE(SUM(jel.debitAmount - jel.creditAmount), 0)

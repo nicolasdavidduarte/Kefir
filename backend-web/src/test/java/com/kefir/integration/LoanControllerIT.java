@@ -656,6 +656,64 @@ class LoanControllerIT extends IntegrationTestBase {
     assertThat(net1110Balance).isEqualByComparingTo(BigDecimal.ZERO);
   }
 
+  @Test
+  void finalPrincipalSettlementSeedsHistoricalLoanWithoutWritingOffPrincipal() {
+    Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
+    Account account =
+        createTestAccount(customer, AccountStatus.OPENED, 100000001L, new BigDecimal("20000.00"));
+    Loan loan = createTestLoan(customer, account, 996L, LoanStatus.ACTIVE);
+    JournalEntry disbursement =
+        journalEntryRepository
+            .findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+                EntityName.LOAN.name(), loan.getId())
+            .stream()
+            .filter(entry -> JournalEntryType.DISBURSEMENT.name().equals(entry.getEntryType()))
+            .findFirst()
+            .orElseThrow();
+
+    TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+    transactionTemplate.executeWithoutResult(
+        ignored -> {
+          JournalEntry managedDisbursement =
+              journalEntryRepository.findById(disbursement.getId()).orElseThrow();
+          User user = userRepository.findById(1).orElseThrow();
+          journalEntryRepository.save(
+              managedDisbursement.reverse(user, "Reverse historical opening"));
+        });
+    transactionTemplate.executeWithoutResult(
+        ignored -> {
+          Loan managedLoan = loanRepository.findById(loan.getId()).orElseThrow();
+          User user = userRepository.findById(1).orElseThrow();
+          journalEntryService.reconcileFinalPrincipalSettlement(managedLoan, user);
+        });
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.DISBURSEMENT.name().equals(entry.getEntryType()))
+        .hasSize(2)
+        .filteredOn(entry -> entry.getStatus() == JournalEntryStatus.POSTED)
+        .hasSize(1);
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
+        .isEmpty();
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1100"))
+        .isEqualByComparingTo(new BigDecimal("10000.00"));
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "4100"))
+        .isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
   @ParameterizedTest
   @EnumSource(
       value = LoanStatus.class,
