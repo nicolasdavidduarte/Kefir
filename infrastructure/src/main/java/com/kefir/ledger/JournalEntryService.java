@@ -98,38 +98,53 @@ public class JournalEntryService {
     Integer bankId = loan.getAccount().getBank().getId();
     String bankName = loan.getAccount().getBank().getName();
 
+    BigDecimal totalAmount = installment.getTotalAmount();
+    BigDecimal principalAmount = installment.getPrincipalAmount();
+    BigDecimal interestOrResidual = totalAmount.subtract(principalAmount);
+
     List<JournalEntryLine> lines = new ArrayList<>();
     lines.add(
         JournalEntryLine.create(
             customerDepositsAccount,
             currencyCode,
-            installment.getTotalAmount(),
+            totalAmount,
             BigDecimal.ZERO,
             accountNumber,
             bankId,
             bankName,
             null));
 
-    if (installment.getPrincipalAmount().signum() > 0) {
+    if (principalAmount.signum() > 0) {
       lines.add(
           JournalEntryLine.create(
               loansReceivableAccount,
               currencyCode,
               BigDecimal.ZERO,
-              installment.getPrincipalAmount(),
+              principalAmount,
               null,
               null,
               null,
               null));
     }
 
-    if (installment.getInterestAmount().signum() > 0) {
+    if (interestOrResidual.signum() > 0) {
       lines.add(
           JournalEntryLine.create(
               accruedInterestAccount,
               currencyCode,
               BigDecimal.ZERO,
-              installment.getInterestAmount(),
+              interestOrResidual,
+              null,
+              null,
+              null,
+              null));
+    } else if (interestOrResidual.signum() < 0) {
+      lines.add(
+          JournalEntryLine.create(
+              accruedInterestAccount,
+              currencyCode,
+              interestOrResidual.abs(),
+              BigDecimal.ZERO,
               null,
               null,
               null,
@@ -160,17 +175,13 @@ public class JournalEntryService {
   public JournalEntry recordChargeOff(Loan loan, User user) {
     BigDecimal remainingPrincipal =
         loan.getRemainingBalance() != null ? loan.getRemainingBalance() : BigDecimal.ZERO;
-    BigDecimal accruedInterest =
-        loan.getAccruedInterest() != null ? loan.getAccruedInterest() : BigDecimal.ZERO;
-    BigDecimal totalWriteOff = remainingPrincipal.add(accruedInterest);
 
-    if (totalWriteOff.signum() <= 0) {
+    if (remainingPrincipal.signum() <= 0) {
       return null;
     }
 
     AccountingAccount chargeOffExpenseAccount = findAccount(CHARGE_OFF_EXPENSE_CODE);
     AccountingAccount loansReceivableAccount = findAccount(LOANS_RECEIVABLE_CODE);
-    AccountingAccount accruedInterestAccount = findAccount(ACCRUED_INTEREST_RECEIVABLE_CODE);
 
     String currencyCode = loan.getCurrency().getIsoCode();
 
@@ -179,38 +190,23 @@ public class JournalEntryService {
         JournalEntryLine.create(
             chargeOffExpenseAccount,
             currencyCode,
-            totalWriteOff,
+            remainingPrincipal,
             BigDecimal.ZERO,
             null,
             null,
             null,
             null));
 
-    if (remainingPrincipal.signum() > 0) {
-      lines.add(
-          JournalEntryLine.create(
-              loansReceivableAccount,
-              currencyCode,
-              BigDecimal.ZERO,
-              remainingPrincipal,
-              null,
-              null,
-              null,
-              null));
-    }
-
-    if (accruedInterest.signum() > 0) {
-      lines.add(
-          JournalEntryLine.create(
-              accruedInterestAccount,
-              currencyCode,
-              BigDecimal.ZERO,
-              accruedInterest,
-              null,
-              null,
-              null,
-              null));
-    }
+    lines.add(
+        JournalEntryLine.create(
+            loansReceivableAccount,
+            currencyCode,
+            BigDecimal.ZERO,
+            remainingPrincipal,
+            null,
+            null,
+            null,
+            null));
 
     JournalEntry entry =
         JournalEntry.post(
