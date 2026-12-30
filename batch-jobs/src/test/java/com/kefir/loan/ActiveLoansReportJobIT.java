@@ -206,64 +206,73 @@ class ActiveLoansReportJobIT {
     Long currentLoanId = loanIds[1];
     Long pendingLoanId = loanIds[2];
 
-    File outputFile = tempDir.resolve("ACTIVE_LOANS_IT_REPORT.csv").toFile();
+    try {
+      File outputFile = tempDir.resolve("ACTIVE_LOANS_IT_REPORT.csv").toFile();
 
-    JobParameters jobParameters =
-        new JobParametersBuilder()
-            .addString("reportDate", "2026-11-27")
-            .addString("statusFilter", "ACTIVE")
-            .addString("outputPath", outputFile.getAbsolutePath())
-            .addLong("run.id", 1L)
-            .toJobParameters();
+      JobParameters jobParameters =
+          new JobParametersBuilder()
+              .addString("reportDate", "2026-11-27")
+              .addString("statusFilter", "ACTIVE")
+              .addString("outputPath", outputFile.getAbsolutePath())
+              .addLong("run.id", 1L)
+              .toJobParameters();
 
-    JobExecution execution = jobOperator.start(loanReportJob, jobParameters);
+      JobExecution execution = jobOperator.start(loanReportJob, jobParameters);
 
-    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(outputFile).exists();
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(outputFile).exists();
 
-    List<String> lines = Files.readAllLines(outputFile.toPath());
-    // 1 header + 2 active loans (pending loan excluded)
-    assertThat(lines).hasSize(3);
-    assertThat(lines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+      List<String> lines = Files.readAllLines(outputFile.toPath());
+      // 1 header + 2 active loans (pending loan excluded)
+      assertThat(lines).hasSize(3);
+      assertThat(lines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
 
-    String overdueLine =
-        lines.stream().filter(l -> l.startsWith(overdueLoanId + ",")).findFirst().orElseThrow();
-    String[] overdueFields = overdueLine.split(",");
-    assertThat(overdueFields[0]).isEqualTo(String.valueOf(overdueLoanId));
-    assertThat(overdueFields[2]).isEqualTo("ACTIVE");
-    assertThat(new BigDecimal(overdueFields[3])).isEqualByComparingTo("10000.00");
-    assertThat(new BigDecimal(overdueFields[4])).isEqualByComparingTo("7500.00");
-    assertThat(overdueFields[5]).isEqualTo("2026-11-20");
-    assertThat(overdueFields[6]).isEqualTo("7");
+      String overdueLine =
+          lines.stream().filter(l -> l.startsWith(overdueLoanId + ",")).findFirst().orElseThrow();
+      String[] overdueFields = overdueLine.split(",");
+      assertThat(overdueFields[0]).isEqualTo(String.valueOf(overdueLoanId));
+      assertThat(overdueFields[2]).isEqualTo("ACTIVE");
+      assertThat(new BigDecimal(overdueFields[3])).isEqualByComparingTo("10000.00");
+      assertThat(new BigDecimal(overdueFields[4])).isEqualByComparingTo("7500.00");
+      assertThat(overdueFields[5]).isEqualTo("2026-11-20");
+      assertThat(overdueFields[6]).isEqualTo("7");
 
-    String currentLine =
-        lines.stream().filter(l -> l.startsWith(currentLoanId + ",")).findFirst().orElseThrow();
-    String[] currentFields = currentLine.split(",");
-    assertThat(currentFields[0]).isEqualTo(String.valueOf(currentLoanId));
-    assertThat(currentFields[2]).isEqualTo("ACTIVE");
-    assertThat(new BigDecimal(currentFields[3])).isEqualByComparingTo("5000.00");
-    assertThat(new BigDecimal(currentFields[4])).isEqualByComparingTo("5000.00");
-    assertThat(currentFields[5]).isEqualTo("2026-12-25");
-    assertThat(currentFields[6]).isEqualTo("0");
+      String currentLine =
+          lines.stream().filter(l -> l.startsWith(currentLoanId + ",")).findFirst().orElseThrow();
+      String[] currentFields = currentLine.split(",");
+      assertThat(currentFields[0]).isEqualTo(String.valueOf(currentLoanId));
+      assertThat(currentFields[2]).isEqualTo("ACTIVE");
+      assertThat(new BigDecimal(currentFields[3])).isEqualByComparingTo("5000.00");
+      assertThat(new BigDecimal(currentFields[4])).isEqualByComparingTo("5000.00");
+      assertThat(currentFields[5]).isEqualTo("2026-12-25");
+      assertThat(currentFields[6]).isEqualTo("0");
 
-    boolean pendingPresent = lines.stream().anyMatch(l -> l.startsWith(pendingLoanId + ","));
-    assertThat(pendingPresent).isFalse();
+      boolean pendingPresent = lines.stream().anyMatch(l -> l.startsWith(pendingLoanId + ","));
+      assertThat(pendingPresent).isFalse();
 
-    // Verify idempotency on rerun: running again overwrites file without duplicate rows
-    JobParameters rerunParameters =
-        new JobParametersBuilder()
-            .addString("reportDate", "2026-11-27")
-            .addString("statusFilter", "ACTIVE")
-            .addString("outputPath", outputFile.getAbsolutePath())
-            .addLong("run.id", 2L)
-            .toJobParameters();
+      // Verify idempotency on rerun: running again overwrites file without duplicate rows
+      JobParameters rerunParameters =
+          new JobParametersBuilder()
+              .addString("reportDate", "2026-11-27")
+              .addString("statusFilter", "ACTIVE")
+              .addString("outputPath", outputFile.getAbsolutePath())
+              .addLong("run.id", 2L)
+              .toJobParameters();
 
-    JobExecution rerunExecution = jobOperator.start(loanReportJob, rerunParameters);
-    assertThat(rerunExecution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      JobExecution rerunExecution = jobOperator.start(loanReportJob, rerunParameters);
+      assertThat(rerunExecution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
 
-    List<String> rerunLines = Files.readAllLines(outputFile.toPath());
-    assertThat(rerunLines).hasSize(3);
-    assertThat(rerunLines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+      List<String> rerunLines = Files.readAllLines(outputFile.toPath());
+      assertThat(rerunLines).hasSize(3);
+      assertThat(rerunLines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+    } finally {
+      transactionTemplate.executeWithoutResult(
+          status -> {
+            User systemUser = em.find(User.class, 1);
+            em.find(Loan.class, overdueLoanId).close(systemUser);
+            em.find(Loan.class, currentLoanId).close(systemUser);
+          });
+    }
   }
 
   @Test
