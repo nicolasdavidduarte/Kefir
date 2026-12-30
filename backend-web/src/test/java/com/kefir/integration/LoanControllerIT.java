@@ -657,6 +657,51 @@ class LoanControllerIT extends IntegrationTestBase {
   }
 
   @Test
+  void payoffPreservesExcessAccruedInterestUntilFinalInstallment() throws Exception {
+    Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
+    Account account =
+        createTestAccount(customer, AccountStatus.OPENED, 100000001L, new BigDecimal("20000.00"));
+    Loan loan = createTestLoan(customer, account, 996L, LoanStatus.ACTIVE);
+    User user = userRepository.findById(1).orElseThrow();
+    BigDecimal excessAccrual = new BigDecimal("1000.0000");
+    BigDecimal firstInstallmentInterest =
+        loanInstallmentRepository
+            .findByLoanIdAndNumber(loan.getId(), 1)
+            .orElseThrow()
+            .getInterestAmount();
+    journalEntryService.recordInterestAccrual(
+        loan, firstInstallmentInterest.add(excessAccrual), user);
+
+    String paymentBody =
+        new ClassPathResource("requests/loan/loan-payment-success.json")
+            .getContentAsString(StandardCharsets.UTF_8);
+    List<BigDecimal> expectedAccruedInterestBalances =
+        List.of(
+            new BigDecimal("1000.0000"),
+            new BigDecimal("517.3400"),
+            new BigDecimal("185.9200"),
+            BigDecimal.ZERO);
+
+    for (int installmentNumber = 1; installmentNumber <= 4; installmentNumber++) {
+      mockMvc
+          .perform(
+              post("/api/loans/" + loan.getId() + "/installments/" + installmentNumber + "/payment")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(paymentBody))
+          .andExpect(status().isOk());
+
+      BigDecimal netAccruedInterest =
+          journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+              EntityName.LOAN.name(),
+              loan.getId(),
+              List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+              "1110");
+      assertThat(netAccruedInterest)
+          .isEqualByComparingTo(expectedAccruedInterestBalances.get(installmentNumber - 1));
+    }
+  }
+
+  @Test
   void finalPrincipalSettlementSeedsHistoricalLoanWithoutWritingOffPrincipal() {
     Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
     Account account =

@@ -136,6 +136,9 @@ class LoanInstallmentServicePaymentTest {
             journalEntryService.recordInstallmentPayment(any(), any(), any())
         } returns mockk(relaxed = true)
         every { journalEntryService.reconcileFinalPrincipalSettlement(any(), any()) } returns Unit
+        every {
+            journalEntryService.reconcileFinalAccruedInterestSettlement(any(), any())
+        } returns Unit
     }
 
     @Test
@@ -184,6 +187,36 @@ class LoanInstallmentServicePaymentTest {
             journalEntryService.reconcileAccruedInterestForPayment(any(), any(), any())
         }
         verify(exactly = 0) {
+            journalEntryService.recordInstallmentPayment(any(), any(), any())
+        }
+    }
+
+    @Test
+    fun principalOnlyRoundingSettlementClosesWithoutRecordingPayment() {
+        installments =
+            installments.dropLast(1) +
+            LoanInstallment.createNew(
+                loan = loan,
+                number = numberOfInstallments,
+                principalAmount = BigDecimal("0.01"),
+                interestAmount = BigDecimal.ZERO,
+                totalAmount = BigDecimal.ZERO,
+                remainingBalance = BigDecimal.ZERO,
+                paymentDueDate = OffsetDateTime.now().plusMonths(numberOfInstallments.toLong()),
+                createdBy = user,
+            )
+        every { loanInstallmentRepository.findAllByLoanIdOrderByNumberAsc(loanId) } returns installments
+
+        for (installmentNumber in 1..numberOfInstallments) {
+            if (installmentNumber > 1) {
+                installments[installmentNumber - 2].status = LoanInstallmentStatus.PAID
+            }
+            service.createPayment(loanId, installmentNumber, PaymentMethodName.CASH)
+        }
+
+        assertEquals(LoanInstallmentStatus.PAID, installments.last().status)
+        assertEquals(LoanStatus.CLOSED, loan.status)
+        verify(exactly = numberOfInstallments - 1) {
             journalEntryService.recordInstallmentPayment(any(), any(), any())
         }
     }

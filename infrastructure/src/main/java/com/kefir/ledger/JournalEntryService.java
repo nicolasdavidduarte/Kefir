@@ -278,6 +278,83 @@ public class JournalEntryService {
     journalEntryRepository.save(entry);
   }
 
+  @Transactional
+  public void reconcileFinalAccruedInterestSettlement(Loan loan, User user) {
+    BigDecimal residualAccruedInterest =
+        journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+            EntityName.LOAN.name(),
+            loan.getId(),
+            List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+            ACCRUED_INTEREST_RECEIVABLE_CODE);
+
+    if (residualAccruedInterest == null || residualAccruedInterest.signum() == 0) {
+      return;
+    }
+
+    AccountingAccount accruedInterestAccount = findAccount(ACCRUED_INTEREST_RECEIVABLE_CODE);
+    AccountingAccount interestIncomeAccount = findAccount(LOAN_INTEREST_INCOME_CODE);
+    String currencyCode = loan.getCurrency().getIsoCode();
+    BigDecimal adjustmentAmount = residualAccruedInterest.abs();
+
+    List<JournalEntryLine> lines = new ArrayList<>();
+    if (residualAccruedInterest.signum() > 0) {
+      lines.add(
+          JournalEntryLine.create(
+              interestIncomeAccount,
+              currencyCode,
+              adjustmentAmount,
+              BigDecimal.ZERO,
+              null,
+              null,
+              null,
+              null));
+      lines.add(
+          JournalEntryLine.create(
+              accruedInterestAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              adjustmentAmount,
+              null,
+              null,
+              null,
+              null));
+    } else {
+      lines.add(
+          JournalEntryLine.create(
+              accruedInterestAccount,
+              currencyCode,
+              adjustmentAmount,
+              BigDecimal.ZERO,
+              null,
+              null,
+              null,
+              null));
+      lines.add(
+          JournalEntryLine.create(
+              interestIncomeAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              adjustmentAmount,
+              null,
+              null,
+              null,
+              null));
+    }
+
+    JournalEntry entry =
+        JournalEntry.post(
+            JournalEntryType.PAYMENT,
+            loan.getCustomer(),
+            EntityName.LOAN,
+            loan.getId(),
+            "Final installment accrued interest settlement for loan #" + loan.getId(),
+            OffsetDateTime.now(),
+            user,
+            lines);
+
+    journalEntryRepository.save(entry);
+  }
+
   private boolean hasPostedDisbursement(Loan loan) {
     return journalEntryRepository.existsByEntityTypeAndEntityIdAndEntryTypeAndStatus(
         EntityName.LOAN.name(),
