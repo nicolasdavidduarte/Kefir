@@ -12,6 +12,8 @@ class DatabaseCleanup {
     lateinit var entityManager: EntityManager
 
     private val tablesToTruncate = listOf(
+        "journal_entry_line",
+        "journal_entry",
         "loan_installment_payment",
         "loan_installment",
         "loan",

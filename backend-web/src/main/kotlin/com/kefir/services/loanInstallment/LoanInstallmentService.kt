@@ -10,6 +10,7 @@ import com.kefir.enums.LoanStatus
 import com.kefir.enums.PaymentMethodName
 import com.kefir.exceptions.ApiException
 import com.kefir.exceptions.ErrorCode
+import com.kefir.ledger.JournalEntryService
 import com.kefir.persistence.repositories.LoanInstallmentRepository
 import com.kefir.persistence.repositories.LoanRepository
 import com.kefir.services.account.AccountCommandService
@@ -32,6 +33,7 @@ class LoanInstallmentService(
     private val accountCommandService: AccountCommandService,
     private val userService: UserService,
     private val authService: AuthService,
+    private val journalEntryService: JournalEntryService,
     calculatorsList: List<AmortizationCalculator>,
 ) {
 
@@ -83,8 +85,15 @@ class LoanInstallmentService(
 
         loan.updateRemainingBalance(user, currentInstallment.principalAmount)
 
+        if (currentInstallment.totalAmount.signum() != 0) {
+            journalEntryService.reconcileAccruedInterestForPayment(loan, currentInstallment, user)
+            journalEntryService.recordInstallmentPayment(loan, currentInstallment, user)
+        }
+
         if (currentInstallment.number == paymentSchedule.last().number) {
             loan.updateRemainingBalanceAfterLastInstallmentPayment(user)
+            journalEntryService.reconcileFinalPrincipalSettlement(loan, user)
+            journalEntryService.reconcileFinalAccruedInterestSettlement(loan, user)
             loan.close(user)
         }
 

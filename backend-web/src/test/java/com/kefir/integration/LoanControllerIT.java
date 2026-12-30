@@ -18,6 +18,7 @@ import com.kefir.entities.PersonType;
 import com.kefir.enums.*;
 import com.kefir.exceptions.ApiException;
 import com.kefir.exceptions.ErrorCode;
+import com.kefir.ledger.JournalEntryService;
 import com.kefir.persistence.repositories.AccountRepository;
 import com.kefir.persistence.repositories.AccountTypeRepository;
 import com.kefir.persistence.repositories.AmortizationTypeRepository;
@@ -26,6 +27,7 @@ import com.kefir.persistence.repositories.CurrencyRepository;
 import com.kefir.persistence.repositories.CustomerRepository;
 import com.kefir.persistence.repositories.CustomerTypeRepository;
 import com.kefir.persistence.repositories.DocumentTypeRepository;
+import com.kefir.persistence.repositories.JournalEntryRepository;
 import com.kefir.persistence.repositories.LoanInstallmentRepository;
 import com.kefir.persistence.repositories.LoanRepository;
 import com.kefir.persistence.repositories.LoanTypeRepository;
@@ -53,6 +55,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class LoanControllerIT extends IntegrationTestBase {
   @Autowired private MockMvc mockMvc;
@@ -84,6 +88,12 @@ class LoanControllerIT extends IntegrationTestBase {
   @Autowired private BankBranchRepository bankBranchRepository;
 
   @Autowired private OperationLogRepository operationLogRepository;
+
+  @Autowired private JournalEntryRepository journalEntryRepository;
+
+  @Autowired private JournalEntryService journalEntryService;
+
+  @Autowired private PlatformTransactionManager transactionManager;
 
   @BeforeEach
   void setup() {
@@ -525,6 +535,14 @@ class LoanControllerIT extends IntegrationTestBase {
                 EntityName.LOAN.name(), loan.getId(), LogOperation.APPROVAL.name())
             .orElseThrow();
     assertThat(operationLog.getComments()).isEqualTo("Loan successfully approved");
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries).hasSize(1);
+    assertThat(journalEntries.getFirst().getEntryType())
+        .isEqualTo(JournalEntryType.DISBURSEMENT.name());
+    assertThat(journalEntries.getFirst().getStatus()).isEqualTo(JournalEntryStatus.POSTED);
   }
 
   @ParameterizedTest
@@ -585,6 +603,160 @@ class LoanControllerIT extends IntegrationTestBase {
         .isEqualTo(
             "Exhausted all internal and external collection efforts; balance deemed"
                 + " uncollectible.");
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.CHARGE_OFF.name().equals(entry.getEntryType()))
+        .hasSize(1)
+        .allSatisfy(entry -> assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED));
+  }
+
+  @Test
+  void chargeOffLoanClearsOutstandingAccruedInterestReceivable() throws Exception {
+    Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
+    Account account =
+        createTestAccount(customer, AccountStatus.OPENED, 100000001L, new BigDecimal("20000.00"));
+    Loan loan = createTestLoan(customer, account, 996L, LoanStatus.ACTIVE);
+    User user = userRepository.findById(1).orElseThrow();
+
+    LoanInstallment firstInstallment =
+        loanInstallmentRepository.findByLoanIdAndNumber(loan.getId(), 1).orElseThrow();
+    BigDecimal accruedAmount = firstInstallment.getInterestAmount().add(new BigDecimal("25.0000"));
+    journalEntryService.recordInterestAccrual(loan, accruedAmount, user);
+
+    String paymentBody =
+        new ClassPathResource("requests/loan/loan-payment-success.json")
+            .getContentAsString(StandardCharsets.UTF_8);
+    mockMvc
+        .perform(
+            post("/api/loans/" + loan.getId() + "/installments/1/payment")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(paymentBody))
+        .andExpect(status().isOk());
+
+    String chargeOffBody =
+        new ClassPathResource("requests/loan/charge-off-loan-success.json")
+            .getContentAsString(StandardCharsets.UTF_8);
+    mockMvc
+        .perform(
+            post("/api/loans/" + loan.getId() + "/chargeoff")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(chargeOffBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CHARGE_OFF"));
+
+    BigDecimal net1110Balance =
+        journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+            EntityName.LOAN.name(),
+            loan.getId(),
+            List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+            "1110");
+    assertThat(net1110Balance).isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  @Test
+  void payoffPreservesExcessAccruedInterestUntilFinalInstallment() throws Exception {
+    Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
+    Account account =
+        createTestAccount(customer, AccountStatus.OPENED, 100000001L, new BigDecimal("20000.00"));
+    Loan loan = createTestLoan(customer, account, 996L, LoanStatus.ACTIVE);
+    User user = userRepository.findById(1).orElseThrow();
+    BigDecimal excessAccrual = new BigDecimal("1000.0000");
+    BigDecimal firstInstallmentInterest =
+        loanInstallmentRepository
+            .findByLoanIdAndNumber(loan.getId(), 1)
+            .orElseThrow()
+            .getInterestAmount();
+    journalEntryService.recordInterestAccrual(
+        loan, firstInstallmentInterest.add(excessAccrual), user);
+
+    String paymentBody =
+        new ClassPathResource("requests/loan/loan-payment-success.json")
+            .getContentAsString(StandardCharsets.UTF_8);
+    List<BigDecimal> expectedAccruedInterestBalances =
+        List.of(
+            new BigDecimal("1000.0000"),
+            new BigDecimal("517.3400"),
+            new BigDecimal("185.9200"),
+            BigDecimal.ZERO);
+
+    for (int installmentNumber = 1; installmentNumber <= 4; installmentNumber++) {
+      mockMvc
+          .perform(
+              post("/api/loans/" + loan.getId() + "/installments/" + installmentNumber + "/payment")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(paymentBody))
+          .andExpect(status().isOk());
+
+      BigDecimal netAccruedInterest =
+          journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+              EntityName.LOAN.name(),
+              loan.getId(),
+              List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+              "1110");
+      assertThat(netAccruedInterest)
+          .isEqualByComparingTo(expectedAccruedInterestBalances.get(installmentNumber - 1));
+    }
+  }
+
+  @Test
+  void finalPrincipalSettlementSeedsHistoricalLoanWithoutWritingOffPrincipal() {
+    Customer customer = createTestCustomer(1, "123456788", CustomerStatus.ACTIVE);
+    Account account =
+        createTestAccount(customer, AccountStatus.OPENED, 100000001L, new BigDecimal("20000.00"));
+    Loan loan = createTestLoan(customer, account, 996L, LoanStatus.ACTIVE);
+    JournalEntry disbursement =
+        journalEntryRepository
+            .findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+                EntityName.LOAN.name(), loan.getId())
+            .stream()
+            .filter(entry -> JournalEntryType.DISBURSEMENT.name().equals(entry.getEntryType()))
+            .findFirst()
+            .orElseThrow();
+
+    TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+    transactionTemplate.executeWithoutResult(
+        ignored -> {
+          JournalEntry managedDisbursement =
+              journalEntryRepository.findById(disbursement.getId()).orElseThrow();
+          User user = userRepository.findById(1).orElseThrow();
+          journalEntryRepository.save(
+              managedDisbursement.reverse(user, "Reverse historical opening"));
+        });
+    transactionTemplate.executeWithoutResult(
+        ignored -> {
+          Loan managedLoan = loanRepository.findById(loan.getId()).orElseThrow();
+          User user = userRepository.findById(1).orElseThrow();
+          journalEntryService.reconcileFinalPrincipalSettlement(managedLoan, user);
+        });
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.DISBURSEMENT.name().equals(entry.getEntryType()))
+        .hasSize(2)
+        .filteredOn(entry -> entry.getStatus() == JournalEntryStatus.POSTED)
+        .hasSize(1);
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
+        .isEmpty();
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1100"))
+        .isEqualByComparingTo(new BigDecimal("10000.00"));
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "4100"))
+        .isEqualByComparingTo(BigDecimal.ZERO);
   }
 
   @ParameterizedTest
@@ -654,6 +826,28 @@ class LoanControllerIT extends IntegrationTestBase {
         loan.getPrincipalAmount().subtract(loanInstallment.getPrincipalAmount());
     assertThat(updatedLoan.getRemainingBalance()).isEqualTo(loanRemainingBalance);
     assertThat(loanInstallment.getStatus()).isEqualTo(LoanInstallmentStatus.PAID);
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
+        .hasSize(1)
+        .allSatisfy(entry -> assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED));
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1110"))
+        .isEqualByComparingTo(BigDecimal.ZERO);
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1100"))
+        .isEqualByComparingTo(new BigDecimal("7722.5500"));
   }
 
   @Test
@@ -688,6 +882,13 @@ class LoanControllerIT extends IntegrationTestBase {
         .andExpect(
             jsonPath("message")
                 .value("Account does not have the necessary funds to complete the operation"));
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
+        .isEmpty();
   }
 
   @Test
@@ -726,6 +927,28 @@ class LoanControllerIT extends IntegrationTestBase {
     Loan loanPayOff = loanRepository.findById(loan.getId()).orElseThrow();
     assertThat(loanPayOff.getStatus()).isEqualTo(LoanStatus.CLOSED);
     assertThat(loanPayOff.getRemainingBalance()).isEqualByComparingTo(BigDecimal.ZERO);
+
+    List<JournalEntry> journalEntries =
+        journalEntryRepository.findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+            EntityName.LOAN.name(), loan.getId());
+    assertThat(journalEntries)
+        .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
+        .hasSize(4)
+        .allSatisfy(entry -> assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED));
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1110"))
+        .isEqualByComparingTo(BigDecimal.ZERO);
+    assertThat(
+            journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+                EntityName.LOAN.name(),
+                loan.getId(),
+                List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+                "1100"))
+        .isEqualByComparingTo(BigDecimal.ZERO);
   }
 
   private Customer createTestCustomer(Integer id, String documentNumber, CustomerStatus status) {
@@ -953,6 +1176,20 @@ class LoanControllerIT extends IntegrationTestBase {
             user);
 
     loanInstallmentRepository.saveAll(List.of(inst1, inst2, inst3, inst4));
+
+    if (status == LoanStatus.ACTIVE) {
+      User disbursementUser =
+          userRepository.findById(1).orElseThrow(() -> new ApiException(ErrorCode.USER_NOT_FOUND));
+      TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+      transactionTemplate.executeWithoutResult(
+          ignored -> {
+            Loan managedLoan =
+                loanRepository
+                    .findById(loan.getId())
+                    .orElseThrow(() -> new ApiException(ErrorCode.LOAN_NOT_FOUND));
+            journalEntryService.recordDisbursement(managedLoan, disbursementUser);
+          });
+    }
 
     return loan;
   }
