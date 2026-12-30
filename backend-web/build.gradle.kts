@@ -11,6 +11,8 @@ plugins {
     kotlin("plugin.lombok")
 }
 
+extra["tomcat.version"] = "11.0.29"
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
