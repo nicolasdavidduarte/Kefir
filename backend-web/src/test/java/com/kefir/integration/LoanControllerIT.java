@@ -41,6 +41,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -543,6 +544,11 @@ class LoanControllerIT extends IntegrationTestBase {
     assertThat(journalEntries.getFirst().getEntryType())
         .isEqualTo(JournalEntryType.DISBURSEMENT.name());
     assertThat(journalEntries.getFirst().getStatus()).isEqualTo(JournalEntryStatus.POSTED);
+    assertPostedBalancedJournalEntry(
+        loan.getId(),
+        JournalEntryType.DISBURSEMENT,
+        Map.of("1100", new BigDecimal("10000.0000")),
+        Map.of("2100", new BigDecimal("10000.0000")));
   }
 
   @ParameterizedTest
@@ -611,6 +617,11 @@ class LoanControllerIT extends IntegrationTestBase {
         .filteredOn(entry -> JournalEntryType.CHARGE_OFF.name().equals(entry.getEntryType()))
         .hasSize(1)
         .allSatisfy(entry -> assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED));
+    assertPostedBalancedJournalEntry(
+        loan.getId(),
+        JournalEntryType.CHARGE_OFF,
+        Map.of("5100", new BigDecimal("10000.0000")),
+        Map.of("1100", new BigDecimal("10000.0000")));
   }
 
   @Test
@@ -654,6 +665,13 @@ class LoanControllerIT extends IntegrationTestBase {
             List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
             "1110");
     assertThat(net1110Balance).isEqualByComparingTo(BigDecimal.ZERO);
+    assertPostedBalancedJournalEntry(
+        loan.getId(),
+        JournalEntryType.CHARGE_OFF,
+        Map.of("5100", new BigDecimal("7747.5500")),
+        Map.of(
+            "1100", new BigDecimal("7722.5500"),
+            "1110", new BigDecimal("25.0000")));
   }
 
   @Test
@@ -834,6 +852,13 @@ class LoanControllerIT extends IntegrationTestBase {
         .filteredOn(entry -> JournalEntryType.PAYMENT.name().equals(entry.getEntryType()))
         .hasSize(1)
         .allSatisfy(entry -> assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED));
+    assertPostedBalancedJournalEntry(
+        loan.getId(),
+        JournalEntryType.PAYMENT,
+        Map.of("2100", new BigDecimal("2902.4500")),
+        Map.of(
+            "1100", new BigDecimal("2277.4500"),
+            "1110", new BigDecimal("625.0000")));
     assertThat(
             journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
                 EntityName.LOAN.name(),
@@ -949,6 +974,59 @@ class LoanControllerIT extends IntegrationTestBase {
                 List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
                 "1100"))
         .isEqualByComparingTo(BigDecimal.ZERO);
+  }
+
+  private void assertPostedBalancedJournalEntry(
+      Long loanId,
+      JournalEntryType entryType,
+      Map<String, BigDecimal> expectedDebits,
+      Map<String, BigDecimal> expectedCredits) {
+    TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+    transactionTemplate.executeWithoutResult(
+        ignored -> {
+          List<JournalEntry> entries =
+              journalEntryRepository
+                  .findByEntityTypeAndEntityIdOrderByOperationDateDesc(
+                      EntityName.LOAN.name(), loanId)
+                  .stream()
+                  .filter(entry -> entryType.name().equals(entry.getEntryType()))
+                  .toList();
+          assertThat(entries).hasSize(1);
+
+          JournalEntry entry = entries.getFirst();
+          assertThat(entry.getStatus()).isEqualTo(JournalEntryStatus.POSTED);
+          List<JournalEntryLine> lines = entry.getLines();
+          assertThat(lines).hasSize(expectedDebits.size() + expectedCredits.size());
+
+          BigDecimal totalDebits =
+              lines.stream()
+                  .map(JournalEntryLine::getDebitAmount)
+                  .reduce(BigDecimal.ZERO, BigDecimal::add);
+          BigDecimal totalCredits =
+              lines.stream()
+                  .map(JournalEntryLine::getCreditAmount)
+                  .reduce(BigDecimal.ZERO, BigDecimal::add);
+          assertThat(totalDebits).isEqualByComparingTo(totalCredits);
+
+          expectedDebits.forEach(
+              (accountCode, amount) ->
+                  assertJournalEntryLine(lines, accountCode, amount, BigDecimal.ZERO));
+          expectedCredits.forEach(
+              (accountCode, amount) ->
+                  assertJournalEntryLine(lines, accountCode, BigDecimal.ZERO, amount));
+        });
+  }
+
+  private void assertJournalEntryLine(
+      List<JournalEntryLine> lines,
+      String accountCode,
+      BigDecimal expectedDebit,
+      BigDecimal expectedCredit) {
+    List<JournalEntryLine> matchingLines =
+        lines.stream().filter(line -> accountCode.equals(line.getAccountingAccountCode())).toList();
+    assertThat(matchingLines).hasSize(1);
+    assertThat(matchingLines.getFirst().getDebitAmount()).isEqualByComparingTo(expectedDebit);
+    assertThat(matchingLines.getFirst().getCreditAmount()).isEqualByComparingTo(expectedCredit);
   }
 
   private Customer createTestCustomer(Integer id, String documentNumber, CustomerStatus status) {

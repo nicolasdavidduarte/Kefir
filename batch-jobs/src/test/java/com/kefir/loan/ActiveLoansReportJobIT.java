@@ -25,6 +25,7 @@ import java.nio.file.Path;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,6 +74,10 @@ class ActiveLoansReportJobIT {
   @Qualifier("loanReportJob")
   private Job loanReportJob;
 
+  @Autowired
+  @Qualifier("accrueLoansJob")
+  private Job accrueLoansJob;
+
   @Autowired private EntityManager em;
 
   @Autowired private TransactionTemplate transactionTemplate;
@@ -87,6 +92,20 @@ class ActiveLoansReportJobIT {
         "INSERT INTO core_user (id, username, password, fullname, enabled, created_by, created_at,"
             + " updated_by, updated_at) VALUES (1, 'SYSTEM', 'pass', 'SYSTEM', true, 1, NOW(), 1,"
             + " NOW()) ON CONFLICT (id) DO NOTHING");
+    jdbcTemplate.execute(
+        """
+        INSERT INTO accounting_account
+            (account_code, name, account_type, normal_balance, posting_allowed, active, created_by, created_at)
+        SELECT '1110', 'Accrued Interest Receivable', 'ASSET', 'DEBIT', true, true, 1, NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM accounting_account WHERE account_code = '1110')
+        """);
+    jdbcTemplate.execute(
+        """
+        INSERT INTO accounting_account
+            (account_code, name, account_type, normal_balance, posting_allowed, active, created_by, created_at)
+        SELECT '4100', 'Loan Interest Income', 'REVENUE', 'CREDIT', true, true, 1, NOW()
+        WHERE NOT EXISTS (SELECT 1 FROM accounting_account WHERE account_code = '4100')
+        """);
     jdbcTemplate.execute(
         "INSERT INTO document_type (id, name, enabled, created_by, created_at, updated_by,"
             + " updated_at) VALUES (1, 'DNI', true, 1, NOW(), 1, NOW()) ON CONFLICT (id) DO"
@@ -187,64 +206,158 @@ class ActiveLoansReportJobIT {
     Long currentLoanId = loanIds[1];
     Long pendingLoanId = loanIds[2];
 
-    File outputFile = tempDir.resolve("ACTIVE_LOANS_IT_REPORT.csv").toFile();
+    try {
+      File outputFile = tempDir.resolve("ACTIVE_LOANS_IT_REPORT.csv").toFile();
+
+      JobParameters jobParameters =
+          new JobParametersBuilder()
+              .addString("reportDate", "2026-11-27")
+              .addString("statusFilter", "ACTIVE")
+              .addString("outputPath", outputFile.getAbsolutePath())
+              .addLong("run.id", 1L)
+              .toJobParameters();
+
+      JobExecution execution = jobOperator.start(loanReportJob, jobParameters);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(outputFile).exists();
+
+      List<String> lines = Files.readAllLines(outputFile.toPath());
+      // 1 header + 2 active loans (pending loan excluded)
+      assertThat(lines).hasSize(3);
+      assertThat(lines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+
+      String overdueLine =
+          lines.stream().filter(l -> l.startsWith(overdueLoanId + ",")).findFirst().orElseThrow();
+      String[] overdueFields = overdueLine.split(",");
+      assertThat(overdueFields[0]).isEqualTo(String.valueOf(overdueLoanId));
+      assertThat(overdueFields[2]).isEqualTo("ACTIVE");
+      assertThat(new BigDecimal(overdueFields[3])).isEqualByComparingTo("10000.00");
+      assertThat(new BigDecimal(overdueFields[4])).isEqualByComparingTo("7500.00");
+      assertThat(overdueFields[5]).isEqualTo("2026-11-20");
+      assertThat(overdueFields[6]).isEqualTo("7");
+
+      String currentLine =
+          lines.stream().filter(l -> l.startsWith(currentLoanId + ",")).findFirst().orElseThrow();
+      String[] currentFields = currentLine.split(",");
+      assertThat(currentFields[0]).isEqualTo(String.valueOf(currentLoanId));
+      assertThat(currentFields[2]).isEqualTo("ACTIVE");
+      assertThat(new BigDecimal(currentFields[3])).isEqualByComparingTo("5000.00");
+      assertThat(new BigDecimal(currentFields[4])).isEqualByComparingTo("5000.00");
+      assertThat(currentFields[5]).isEqualTo("2026-12-25");
+      assertThat(currentFields[6]).isEqualTo("0");
+
+      boolean pendingPresent = lines.stream().anyMatch(l -> l.startsWith(pendingLoanId + ","));
+      assertThat(pendingPresent).isFalse();
+
+      // Verify idempotency on rerun: running again overwrites file without duplicate rows
+      JobParameters rerunParameters =
+          new JobParametersBuilder()
+              .addString("reportDate", "2026-11-27")
+              .addString("statusFilter", "ACTIVE")
+              .addString("outputPath", outputFile.getAbsolutePath())
+              .addLong("run.id", 2L)
+              .toJobParameters();
+
+      JobExecution rerunExecution = jobOperator.start(loanReportJob, rerunParameters);
+      assertThat(rerunExecution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+      List<String> rerunLines = Files.readAllLines(outputFile.toPath());
+      assertThat(rerunLines).hasSize(3);
+      assertThat(rerunLines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+    } finally {
+      transactionTemplate.executeWithoutResult(
+          status -> {
+            User systemUser = em.find(User.class, 1);
+            em.find(Loan.class, overdueLoanId).close(systemUser);
+            em.find(Loan.class, currentLoanId).close(systemUser);
+          });
+    }
+  }
+
+  @Test
+  @DisplayName("Daily loan accrual persists a balanced ACCRUAL journal entry")
+  void shouldRecordBalancedAccrualJournalEntry() throws Exception {
+    Long loanId =
+        transactionTemplate.execute(
+            status -> {
+              User systemUser = em.find(User.class, 1);
+              Customer customer = createCustomer(systemUser);
+              Account account = createAccount(customer, systemUser);
+              Loan loan =
+                  createLoan(
+                      customer,
+                      account,
+                      LoanStatus.ACTIVE,
+                      new BigDecimal("10000.00"),
+                      new BigDecimal("10000.00"),
+                      OffsetDateTime.now().plusMonths(1),
+                      systemUser);
+              return loan.getId();
+            });
 
     JobParameters jobParameters =
         new JobParametersBuilder()
-            .addString("reportDate", "2026-11-27")
             .addString("statusFilter", "ACTIVE")
-            .addString("outputPath", outputFile.getAbsolutePath())
-            .addLong("run.id", 1L)
+            .addLong("run.id", System.nanoTime())
             .toJobParameters();
-
-    JobExecution execution = jobOperator.start(loanReportJob, jobParameters);
+    JobExecution execution = jobOperator.start(accrueLoansJob, jobParameters);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(outputFile).exists();
 
-    List<String> lines = Files.readAllLines(outputFile.toPath());
-    // 1 header + 2 active loans (pending loan excluded)
-    assertThat(lines).hasSize(3);
-    assertThat(lines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+    List<Map<String, Object>> entries =
+        jdbcTemplate.queryForList(
+            """
+            SELECT id, status
+            FROM journal_entry
+            WHERE entity_type = 'LOAN' AND entity_id = ? AND entry_type = 'ACCRUAL'
+            """,
+            loanId);
+    assertThat(entries).hasSize(1);
+    assertThat(entries.getFirst().get("status")).isEqualTo("POSTED");
 
-    String overdueLine =
-        lines.stream().filter(l -> l.startsWith(overdueLoanId + ",")).findFirst().orElseThrow();
-    String[] overdueFields = overdueLine.split(",");
-    assertThat(overdueFields[0]).isEqualTo(String.valueOf(overdueLoanId));
-    assertThat(overdueFields[2]).isEqualTo("ACTIVE");
-    assertThat(new BigDecimal(overdueFields[3])).isEqualByComparingTo("10000.00");
-    assertThat(new BigDecimal(overdueFields[4])).isEqualByComparingTo("7500.00");
-    assertThat(overdueFields[5]).isEqualTo("2026-11-20");
-    assertThat(overdueFields[6]).isEqualTo("7");
+    Number entryId = (Number) entries.getFirst().get("id");
+    List<Map<String, Object>> lines =
+        jdbcTemplate.queryForList(
+            """
+            SELECT accounting_account_code, debit_amount, credit_amount
+            FROM journal_entry_line
+            WHERE journal_entry_id = ?
+            """,
+            entryId.longValue());
+    assertThat(lines).hasSize(2);
+    assertThat(lines)
+        .filteredOn(line -> "1110".equals(line.get("accounting_account_code")))
+        .singleElement()
+        .satisfies(
+            line -> {
+              assertThat((BigDecimal) line.get("debit_amount"))
+                  .isEqualByComparingTo(new BigDecimal("4.1096"));
+              assertThat((BigDecimal) line.get("credit_amount"))
+                  .isEqualByComparingTo(BigDecimal.ZERO);
+            });
+    assertThat(lines)
+        .filteredOn(line -> "4100".equals(line.get("accounting_account_code")))
+        .singleElement()
+        .satisfies(
+            line -> {
+              assertThat((BigDecimal) line.get("debit_amount"))
+                  .isEqualByComparingTo(BigDecimal.ZERO);
+              assertThat((BigDecimal) line.get("credit_amount"))
+                  .isEqualByComparingTo(new BigDecimal("4.1096"));
+            });
+    BigDecimal totalDebits =
+        lines.stream()
+            .map(line -> (BigDecimal) line.get("debit_amount"))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    BigDecimal totalCredits =
+        lines.stream()
+            .map(line -> (BigDecimal) line.get("credit_amount"))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    assertThat(totalDebits).isEqualByComparingTo(totalCredits);
 
-    String currentLine =
-        lines.stream().filter(l -> l.startsWith(currentLoanId + ",")).findFirst().orElseThrow();
-    String[] currentFields = currentLine.split(",");
-    assertThat(currentFields[0]).isEqualTo(String.valueOf(currentLoanId));
-    assertThat(currentFields[2]).isEqualTo("ACTIVE");
-    assertThat(new BigDecimal(currentFields[3])).isEqualByComparingTo("5000.00");
-    assertThat(new BigDecimal(currentFields[4])).isEqualByComparingTo("5000.00");
-    assertThat(currentFields[5]).isEqualTo("2026-12-25");
-    assertThat(currentFields[6]).isEqualTo("0");
-
-    boolean pendingPresent = lines.stream().anyMatch(l -> l.startsWith(pendingLoanId + ","));
-    assertThat(pendingPresent).isFalse();
-
-    // Verify idempotency on rerun: running again overwrites file without duplicate rows
-    JobParameters rerunParameters =
-        new JobParametersBuilder()
-            .addString("reportDate", "2026-11-27")
-            .addString("statusFilter", "ACTIVE")
-            .addString("outputPath", outputFile.getAbsolutePath())
-            .addLong("run.id", 2L)
-            .toJobParameters();
-
-    JobExecution rerunExecution = jobOperator.start(loanReportJob, rerunParameters);
-    assertThat(rerunExecution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-
-    List<String> rerunLines = Files.readAllLines(outputFile.toPath());
-    assertThat(rerunLines).hasSize(3);
-    assertThat(rerunLines.getFirst()).isEqualTo(ActiveLoansReportJobConfig.CSV_HEADER);
+    transactionTemplate.executeWithoutResult(
+        status -> em.find(Loan.class, loanId).close(em.find(User.class, 1)));
   }
 
   private Customer createCustomer(User user) {
