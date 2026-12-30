@@ -7,6 +7,7 @@ import com.kefir.entities.Loan;
 import com.kefir.entities.LoanInstallment;
 import com.kefir.entities.User;
 import com.kefir.enums.EntityName;
+import com.kefir.enums.JournalEntryStatus;
 import com.kefir.enums.JournalEntryType;
 import com.kefir.exceptions.DomainErrorCode;
 import com.kefir.exceptions.DomainException;
@@ -61,7 +62,7 @@ public class JournalEntryService {
             loan.getAccount().getAccountNumber(),
             loan.getAccount().getBank().getId(),
             loan.getAccount().getBank().getName(),
-            loan.getAccount().getBank().getId()));
+            null));
 
     lines.add(
         JournalEntryLine.create(
@@ -72,7 +73,7 @@ public class JournalEntryService {
             loan.getAccount().getAccountNumber(),
             loan.getAccount().getBank().getId(),
             loan.getAccount().getBank().getName(),
-            loan.getAccount().getBank().getId()));
+            null));
 
     JournalEntry entry =
         JournalEntry.post(
@@ -86,6 +87,33 @@ public class JournalEntryService {
             lines);
 
     journalEntryRepository.save(entry);
+  }
+
+  @Transactional
+  public void reconcileAccruedInterestForPayment(
+      Loan loan, LoanInstallment installment, User user) {
+    BigDecimal interestToSettle =
+        installment.getTotalAmount().subtract(installment.getPrincipalAmount());
+    if (interestToSettle.signum() <= 0) {
+      return;
+    }
+
+    BigDecimal outstandingAccruedInterest =
+        journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+            EntityName.LOAN.name(),
+            loan.getId(),
+            List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+            ACCRUED_INTEREST_RECEIVABLE_CODE);
+
+    BigDecimal currentReceivable =
+        outstandingAccruedInterest != null && outstandingAccruedInterest.signum() > 0
+            ? outstandingAccruedInterest
+            : BigDecimal.ZERO;
+
+    BigDecimal shortfall = interestToSettle.subtract(currentReceivable);
+    if (shortfall.signum() > 0) {
+      recordInterestAccrual(loan, shortfall, user);
+    }
   }
 
   @Transactional
@@ -166,6 +194,83 @@ public class JournalEntryService {
     return journalEntryRepository.save(entry);
   }
 
+  @Transactional
+  public void reconcileFinalPrincipalSettlement(Loan loan, User user) {
+    BigDecimal residualPrincipal =
+        journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+            EntityName.LOAN.name(),
+            loan.getId(),
+            List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+            LOANS_RECEIVABLE_CODE);
+
+    if (residualPrincipal == null || residualPrincipal.signum() == 0) {
+      return;
+    }
+
+    AccountingAccount loansReceivableAccount = findAccount(LOANS_RECEIVABLE_CODE);
+    AccountingAccount interestIncomeAccount = findAccount(LOAN_INTEREST_INCOME_CODE);
+    String currencyCode = loan.getCurrency().getIsoCode();
+    BigDecimal adjustmentAmount = residualPrincipal.abs();
+
+    List<JournalEntryLine> lines = new ArrayList<>();
+    if (residualPrincipal.signum() > 0) {
+      lines.add(
+          JournalEntryLine.create(
+              interestIncomeAccount,
+              currencyCode,
+              adjustmentAmount,
+              BigDecimal.ZERO,
+              null,
+              null,
+              null,
+              null));
+      lines.add(
+          JournalEntryLine.create(
+              loansReceivableAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              adjustmentAmount,
+              null,
+              null,
+              null,
+              null));
+    } else {
+      lines.add(
+          JournalEntryLine.create(
+              loansReceivableAccount,
+              currencyCode,
+              adjustmentAmount,
+              BigDecimal.ZERO,
+              null,
+              null,
+              null,
+              null));
+      lines.add(
+          JournalEntryLine.create(
+              interestIncomeAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              adjustmentAmount,
+              null,
+              null,
+              null,
+              null));
+    }
+
+    JournalEntry entry =
+        JournalEntry.post(
+            JournalEntryType.PAYMENT,
+            loan.getCustomer(),
+            EntityName.LOAN,
+            loan.getId(),
+            "Final installment principal rounding adjustment for loan #" + loan.getId(),
+            OffsetDateTime.now(),
+            user,
+            lines);
+
+    journalEntryRepository.save(entry);
+  }
+
   private AccountingAccount findAccount(String accountCode) {
     return accountingAccountRepository
         .findByAccountCode(accountCode)
@@ -176,8 +281,19 @@ public class JournalEntryService {
   public void recordChargeOff(Loan loan, User user) {
     BigDecimal remainingPrincipal =
         loan.getRemainingBalance() != null ? loan.getRemainingBalance() : BigDecimal.ZERO;
+    BigDecimal netAccruedInterest =
+        journalEntryRepository.sumNetDebitBalanceByEntityAndAccountCode(
+            EntityName.LOAN.name(),
+            loan.getId(),
+            List.of(JournalEntryStatus.POSTED, JournalEntryStatus.REVERSED),
+            ACCRUED_INTEREST_RECEIVABLE_CODE);
+    BigDecimal outstandingAccruedInterest =
+        netAccruedInterest != null && netAccruedInterest.signum() > 0
+            ? netAccruedInterest
+            : BigDecimal.ZERO;
 
-    if (remainingPrincipal.signum() <= 0) {
+    BigDecimal totalWriteOff = remainingPrincipal.add(outstandingAccruedInterest);
+    if (totalWriteOff.signum() <= 0) {
       return;
     }
 
@@ -191,23 +307,39 @@ public class JournalEntryService {
         JournalEntryLine.create(
             chargeOffExpenseAccount,
             currencyCode,
-            remainingPrincipal,
+            totalWriteOff,
             BigDecimal.ZERO,
             null,
             null,
             null,
             null));
 
-    lines.add(
-        JournalEntryLine.create(
-            loansReceivableAccount,
-            currencyCode,
-            BigDecimal.ZERO,
-            remainingPrincipal,
-            null,
-            null,
-            null,
-            null));
+    if (remainingPrincipal.signum() > 0) {
+      lines.add(
+          JournalEntryLine.create(
+              loansReceivableAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              remainingPrincipal,
+              null,
+              null,
+              null,
+              null));
+    }
+
+    if (outstandingAccruedInterest.signum() > 0) {
+      AccountingAccount accruedInterestAccount = findAccount(ACCRUED_INTEREST_RECEIVABLE_CODE);
+      lines.add(
+          JournalEntryLine.create(
+              accruedInterestAccount,
+              currencyCode,
+              BigDecimal.ZERO,
+              outstandingAccruedInterest,
+              null,
+              null,
+              null,
+              null));
+    }
 
     JournalEntry entry =
         JournalEntry.post(

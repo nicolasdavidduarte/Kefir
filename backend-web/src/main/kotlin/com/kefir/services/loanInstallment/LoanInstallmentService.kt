@@ -85,10 +85,17 @@ class LoanInstallmentService(
 
         loan.updateRemainingBalance(user, currentInstallment.principalAmount)
 
-        journalEntryService.recordInstallmentPayment(loan, currentInstallment, user)
+        if (
+            currentInstallment.principalAmount.signum() != 0 ||
+                currentInstallment.totalAmount.signum() != 0
+        ) {
+            journalEntryService.reconcileAccruedInterestForPayment(loan, currentInstallment, user)
+            journalEntryService.recordInstallmentPayment(loan, currentInstallment, user)
+        }
 
         if (currentInstallment.number == paymentSchedule.last().number) {
             loan.updateRemainingBalanceAfterLastInstallmentPayment(user)
+            journalEntryService.reconcileFinalPrincipalSettlement(loan, user)
             loan.close(user)
         }
 
