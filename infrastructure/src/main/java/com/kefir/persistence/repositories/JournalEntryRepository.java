@@ -12,7 +12,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long> {
 
-  @EntityGraph(attributePaths = {"lines", "reversalOfEntry"})
+  @EntityGraph(
+      attributePaths = {
+        "lines",
+        "reversalOfEntry",
+        "reversedByEntry",
+        "reversalOfEntry.reversedByEntry"
+      })
   List<JournalEntry> findByEntityTypeAndEntityIdOrderByOperationDateDesc(
       String entityType, Long entityId);
 
