@@ -68,6 +68,6 @@ Before implementing changes:
 
 ## Documentation
 
-Consult relevant documentation under docs/ before
+Consult relevant documentation at README.md before
 implementing changes involving business rules,
 architecture, database schema, or deployment.
